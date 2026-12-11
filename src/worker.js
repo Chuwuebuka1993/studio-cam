@@ -1,5 +1,6 @@
 import { isAllowedOrigin, isRoomId, parseSignalMessage, MAX_VIEWERS, ROOM_TTL_MS } from "./room-protocol.js";
 import { isMeetingId, normalizeMeetingCapacity, normalizeDisplayName, parseMeetingMessage, MEETING_TTL_MS } from "./meeting-protocol.js";
+import { isMediaRoomId, normalizeMediaCapacity, normalizeCameraName, parseMediaSignal, MEDIA_ROOM_TTL_MS } from "./media-room-protocol.js";
 
 const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra }
@@ -72,6 +73,57 @@ export default {
       return json({ meetingId, hostToken, inviteToken, capacity, expiresAt,
         meetingUrl: appOrigin + "/?meeting=" + meetingId + "&invite=" + inviteToken + "&server=" + encodeURIComponent(url.origin)
       }, 201, cors(origin));
+    }
+    if (url.pathname === "/api/media-rooms" && request.method === "POST") {
+      let body;
+      try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, cors(origin)); }
+      if (body?.consent !== true) return json({ error: "controller_consent_required" }, 400, cors(origin));
+      const roomId = bytesToHex(crypto.getRandomValues(new Uint8Array(12)));
+      const controllerToken = randomToken();
+      const capacity = normalizeMediaCapacity(body.capacity);
+      const expiresAt = Date.now() + MEDIA_ROOM_TTL_MS;
+      const stub = env.MEDIA_ROOMS.get(env.MEDIA_ROOMS.idFromName(roomId));
+      const created = await stub.fetch("https://media.internal/_create", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ controllerHash: await hash(controllerToken), capacity, expiresAt, cameras: [] })
+      });
+      if (!created.ok) return json({ error: "media_room_creation_failed" }, 503, cors(origin));
+      const appOrigin = (env.APP_ORIGIN || "https://chuwuebuka1993.github.io/studio-cam").replace(/\/$/, "");
+      return json({ roomId, controllerToken, capacity, expiresAt,
+        controllerUrl: appOrigin + "/?mediaControl=" + roomId + "&controlKey=" + controllerToken + "&server=" + encodeURIComponent(url.origin)
+      }, 201, cors(origin));
+    }
+    const mediaMatch = url.pathname.match(/^\/api\/media-rooms\/([a-f0-9]{24})(?:\/cameras|\/ws)?$/);
+    if (mediaMatch && isMediaRoomId(mediaMatch[1])) {
+      const roomId = mediaMatch[1], stub = env.MEDIA_ROOMS.get(env.MEDIA_ROOMS.idFromName(roomId));
+      if (url.pathname.endsWith("/cameras") && request.method === "POST") {
+        const controllerToken = (request.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+        if (!controllerToken) return json({ error: "controller_token_required" }, 401, cors(origin));
+        let body;
+        try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, cors(origin)); }
+        const cameraName = normalizeCameraName(body?.cameraName);
+        if (!cameraName) return json({ error: "camera_name_required" }, 400, cors(origin));
+        const cameraToken = randomToken(), cameraId = bytesToHex(crypto.getRandomValues(new Uint8Array(8)));
+        const issued = await stub.fetch("https://media.internal/_issue-camera", {
+          method: "POST", headers: { authorization: "Bearer " + controllerToken, "content-type": "application/json" },
+          body: JSON.stringify({ cameraId, cameraName, tokenHash: await hash(cameraToken) })
+        });
+        const result = await issued.json();
+        if (!issued.ok) return json(result, issued.status, cors(origin));
+        const appOrigin = (env.APP_ORIGIN || "https://chuwuebuka1993.github.io/studio-cam").replace(/\/$/, "");
+        return json({ cameraId, cameraName, cameraUrl: appOrigin + "/?mediaCamera=" + roomId + "&cameraKey=" + cameraToken + "&server=" + encodeURIComponent(url.origin) }, 201, cors(origin));
+      }
+      if (url.pathname.endsWith("/ws")) {
+        if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return json({ error: "websocket_required" }, 426, cors(origin));
+        return stub.fetch(request);
+      }
+      if (request.method === "DELETE") {
+        const token = (request.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+        if (!token) return json({ error: "controller_token_required" }, 401, cors(origin));
+        const response = await stub.fetch("https://media.internal/_close", { method: "POST", headers: { authorization: "Bearer " + token } });
+        return new Response(response.body, { status: response.status, headers: { ...Object.fromEntries(response.headers), ...cors(origin) } });
+      }
+      return json({ error: "method_not_allowed" }, 405, cors(origin));
     }
     const meetingMatch = url.pathname.match(/^\/api\/meetings\/([a-f0-9]{24})(?:\/ws)?$/);
     if (meetingMatch && isMeetingId(meetingMatch[1])) {
@@ -307,6 +359,106 @@ export class StudioMeeting {
     await this.state.storage.delete("meeting");
     for (const socket of this.state.getWebSockets()) {
       this.send(socket, { type: "meeting-ended", reason });
+      try { socket.close(1000, reason); } catch {}
+    }
+  }
+}
+
+export class StudioMediaRoom {
+  constructor(state, env) { this.state = state; this.env = env; }
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname === "/_create" && request.method === "POST") {
+      await this.state.storage.put("mediaRoom", await request.json());
+      return json({ ok: true });
+    }
+    if (url.pathname === "/_issue-camera" && request.method === "POST") {
+      const room = await this.state.storage.get("mediaRoom");
+      const token = (request.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+      if (!room || await hash(token) !== room.controllerHash) return json({ error: "unauthorized" }, 401);
+      if (room.expiresAt < Date.now()) return json({ error: "media_room_expired" }, 410);
+      const camera = await request.json();
+      if (!camera?.cameraId || !camera?.tokenHash || !camera?.cameraName) return json({ error: "invalid_camera" }, 400);
+      if (room.cameras.length >= room.capacity) return json({ error: "camera_capacity_reached", capacity: room.capacity }, 409);
+      if (room.cameras.some(item => item.cameraId === camera.cameraId)) return json({ error: "camera_exists" }, 409);
+      room.cameras.push({ ...camera, connected: false });
+      await this.state.storage.put("mediaRoom", room);
+      return json({ ok: true, cameraCount: room.cameras.length, capacity: room.capacity }, 201);
+    }
+    if (url.pathname === "/_close" && request.method === "POST") {
+      const room = await this.state.storage.get("mediaRoom");
+      const token = (request.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+      if (!room || await hash(token) !== room.controllerHash) return json({ error: "unauthorized" }, 401);
+      await this.endRoom("controller-ended");
+      return json({ ok: true });
+    }
+    if (!url.pathname.endsWith("/ws")) return json({ error: "not_found" }, 404);
+    if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return json({ error: "websocket_required" }, 426);
+    const room = await this.state.storage.get("mediaRoom");
+    if (!room || room.expiresAt < Date.now()) { await this.endRoom("expired"); return json({ error: "media_room_expired" }, 410); }
+    const role = url.searchParams.get("role"), token = url.searchParams.get("token") || "";
+    let attachment;
+    if (role === "controller" && await hash(token) === room.controllerHash) {
+      if ([...this.state.getWebSockets()].some(s => s.deserializeAttachment()?.role === "controller")) return json({ error: "controller_already_connected" }, 409);
+      attachment = { role: "controller", peerId: bytesToHex(crypto.getRandomValues(new Uint8Array(8))) };
+    } else if (role === "camera") {
+      const cameraId = url.searchParams.get("cameraId") || "";
+      const camera = room.cameras.find(item => item.cameraId === cameraId && item.tokenHash === "");
+      const index = room.cameras.findIndex(item => item.cameraId === cameraId && item.tokenHash === "");
+      const found = room.cameras.find(item => item.cameraId === cameraId);
+      if (!found || await hash(token) !== found.tokenHash) return json({ error: "unauthorized_camera" }, 401);
+      if ([...this.state.getWebSockets()].some(s => s.deserializeAttachment()?.cameraId === cameraId)) return json({ error: "camera_already_connected" }, 409);
+      attachment = { role: "camera", cameraId, cameraName: found.cameraName, peerId: bytesToHex(crypto.getRandomValues(new Uint8Array(8))) };
+    } else return json({ error: "unauthorized" }, 401);
+    const pair = new WebSocketPair(), client = pair[0], server = pair[1];
+    this.state.acceptWebSocket(server);
+    server.serializeAttachment(attachment);
+    if (attachment.role === "camera") this.sendRole("controller", { type: "camera-joined", ...attachment });
+    else {
+      for (const socket of this.state.getWebSockets()) {
+        const info = socket.deserializeAttachment();
+        if (info?.role === "camera") this.send(server, { type: "camera-joined", ...info });
+      }
+    }
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  send(socket, payload) { try { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload)); } catch {} }
+  sendRole(role, payload) { for (const socket of this.state.getWebSockets()) if (socket.deserializeAttachment()?.role === role) this.send(socket, payload); }
+  async webSocketMessage(socket, raw) {
+    const sender = socket.deserializeAttachment(), message = parseMediaSignal(raw);
+    if (!sender || !message) return;
+    if (message.type === "camera-left" && sender.role === "camera") { await this.removeCamera(sender.cameraId); return; }
+    if (message.type === "kick" && sender.role === "controller") {
+      const target = this.state.getWebSockets().find(s => s.deserializeAttachment()?.peerId === message.to && s.deserializeAttachment()?.role === "camera");
+      if (target) { this.send(target, { type: "kick" }); try { target.close(1000, "removed-by-controller"); } catch {} }
+      return;
+    }
+    const target = this.state.getWebSockets().find(s => s.deserializeAttachment()?.peerId === message.to);
+    if (!target) return;
+    const targetInfo = target.deserializeAttachment();
+    if (sender.role === "controller" && targetInfo?.role !== "camera") return;
+    if (sender.role === "camera" && targetInfo?.role !== "controller") return;
+    this.send(target, { ...message, from: sender.peerId, cameraId: sender.cameraId, cameraName: sender.cameraName });
+  }
+  async webSocketClose(socket) {
+    const info = socket.deserializeAttachment();
+    if (info?.role === "camera") {
+      this.sendRole("controller", { type: "camera-left", cameraId: info.cameraId, peerId: info.peerId });
+      await this.removeCamera(info.cameraId, false);
+    }
+  }
+  async webSocketError(socket) { await this.webSocketClose(socket); }
+  async removeCamera(cameraId, notify = true) {
+    const room = await this.state.storage.get("mediaRoom");
+    if (!room) return;
+    room.cameras = room.cameras.filter(item => item.cameraId !== cameraId);
+    await this.state.storage.put("mediaRoom", room);
+    if (notify) this.sendRole("controller", { type: "camera-removed", cameraId });
+  }
+  async endRoom(reason) {
+    await this.state.storage.delete("mediaRoom");
+    for (const socket of this.state.getWebSockets()) {
+      this.send(socket, { type: "session-ended", reason });
       try { socket.close(1000, reason); } catch {}
     }
   }
