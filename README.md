@@ -101,7 +101,7 @@ GitHub Actions runs these checks on pushes to `feature/studio-cam-creator-suite`
 
 ## Worship accompaniment (early feature)
 
-The Audio panel includes an optional locally generated piano-like accompaniment. It offers Nigerian Gospel Worship, Praise and Spoken Word arrangements, manual key selection or a best-effort vocal key estimate, tempo and level controls. It can be mixed into local camera recording, normal live contribution and meeting audio. The current instrument is synthesized, not a sampled grand piano; key estimation is not full chord recognition or automatic transcription. The final Media Control programme mix and real-device audio quality still require verification. Use headphones to reduce microphone feedback.
+The Audio panel includes an optional locally generated piano-like accompaniment. It offers Nigerian Gospel Worship, Praise and Spoken Word arrangements, manual key selection or a best-effort vocal key estimate, tempo and level controls. It can be mixed into local camera recording, normal live contribution and meeting audio. Start it before recording or starting a relay; meeting audio can switch during an active session. Voice activity automatically ducks the accompaniment when enabled. The current instrument is synthesized, not a sampled grand piano; key estimation is not full chord recognition or automatic transcription. The final Media Control programme mix and real-device audio quality still require verification. Use headphones to reduce microphone feedback.
 
 ## Not yet implemented
 
