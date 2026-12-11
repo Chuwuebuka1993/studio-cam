@@ -70,7 +70,12 @@ function createPanel() {
 }
 async function createSession() {
   const button = $id("scCreate"), status = $id("scStatus");
-  if (!window.getStudioCamStream || !window.getStudioCamStream()) {
+  if (!window.getStudioCamStream) {
+    status.textContent = "Start the camera first. The viewer session shares the processed Studio Cam output.";
+    return;
+  }
+  state.stream = window.getStudioCamStream();
+  if (!state.stream) {
     status.textContent = "Start the camera first. The viewer session shares the processed Studio Cam output.";
     return;
   }
@@ -118,7 +123,7 @@ async function connectOwner() {
 async function createPeer(peerId) {
   if (!peerId || state.peers.has(peerId) || state.peers.size >= 6) return;
   try {
-    const stream = window.getStudioCamStream();
+    const stream = state.stream || window.getStudioCamStream();
     if (!stream) throw new Error("Camera output is unavailable.");
     const pc = new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
     state.peers.set(peerId, pc);
@@ -131,10 +136,11 @@ async function createPeer(peerId) {
     };
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
+    await waitForIce(pc);
     send({type:"offer",to:peerId,sdp:pc.localDescription.sdp});
   } catch (e) { $id("scStatus").textContent = "Could not connect a viewer: " + e.message; }
 }
-async function acceptAnswer(message) {
+function waitForIce(pc) {\n  if (pc.iceGatheringState === "complete") return Promise.resolve();\n  return new Promise(resolve => { const done=()=>{ if(pc.iceGatheringState==="complete"){pc.removeEventListener("icegatheringstatechange",done);resolve();} }; pc.addEventListener("icegatheringstatechange",done); setTimeout(resolve,5000); });\n}\nasync function acceptAnswer(message) {
   const pc = state.peers.get(message.from);
   if (!pc) return;
   try { await pc.setRemoteDescription({type:"answer",sdp:message.sdp}); } catch {}
@@ -150,6 +156,7 @@ function dropPeer(peerId) {
 }
 function stopOwnerMedia() {
   if (state.stream) { state.stream.getTracks().forEach(t => t.stop()); state.stream = null; }
+  window.stopStudioCamShare?.();
   for (const id of state.peers.keys()) dropPeer(id);
 }
 async function endSession() {
@@ -193,7 +200,7 @@ function openViewer(roomId, token, service) {
       pc.ontrack = e => { $id("scRemote").srcObject = e.streams[0] || new MediaStream([e.track]); $id("scRemote").play().catch(()=>{}); $id("scViewerStatus").textContent = "Live camera connected."; };
       pc.onicecandidate = e => { if (e.candidate) send({type:"ice",to:state.ownerPeerId,candidate:e.candidate}); };
       await pc.setRemoteDescription({type:"offer",sdp:message.sdp});
-      const answer = await pc.createAnswer(); await pc.setLocalDescription(answer);
+      const answer = await pc.createAnswer(); await pc.setLocalDescription(answer); await waitForIce(pc);
       send({type:"answer",to:state.ownerPeerId,sdp:pc.localDescription.sdp});
     }
     if (message.type === "ice" && pc) { try { await pc.addIceCandidate(message.candidate); } catch {} }
