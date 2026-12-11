@@ -328,8 +328,8 @@ function showButton(){
   b.onclick=()=>openPanel();document.querySelector(".rail")?.append(b);
 }
 styles();mount();showButton();
-const params=new URLSearchParams(location.search),meetingId=params.get("meeting"),invite=params.get("invite"),server=params.get("server");
+const params=new URLSearchParams(location.search),inviteParams=new URLSearchParams(location.hash.slice(1)),meetingId=params.get("meeting"),invite=inviteParams.get("invite"),server=params.get("server");
 if(meetingId||invite){
   if(!meetingId||!invite||!server){openPanel();setStatus("Meeting invitation is incomplete or invalid.");}
-  else joinFromInvite(meetingId,invite,server);
+  else { try{history.replaceState(null,"",location.pathname+location.search);}catch{} joinFromInvite(meetingId,invite,server); }
 }
