@@ -52,9 +52,11 @@ export function buildMediaInviteUrl(appOrigin, { roomId, role, token, cameraId, 
     if (typeof cameraId !== "string" || !/^[a-f0-9]{16}$/.test(cameraId)) throw new TypeError("Invalid camera ID");
     url.searchParams.set("cameraId", cameraId);
   }
+  const server = new URL(serverOrigin);
+  if (server.protocol !== "https:") throw new TypeError("Media session service URL must use HTTPS");
   const fragment = new URLSearchParams();
   fragment.set(role === "controller" ? "controlKey" : "cameraKey", token);
-  fragment.set("server", new URL(serverOrigin).origin);
+  fragment.set("server", server.origin);
   url.hash = fragment.toString();
   return url.toString();
 }
