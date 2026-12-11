@@ -13,6 +13,7 @@ jobs:
         with:
           node-version: 22
       - run: npm test
+      - run: npm run check:inline
       - run: node --check src/worker.js
       - run: node --check session-client.js
       - run: node --check meeting-client.js
