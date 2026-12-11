@@ -91,8 +91,16 @@ function setProgression(reset = true) {
 }
 
 function updateDetectedKey() {
-  if (!analyser || $("worshipKey").value !== "auto") return;
+  if (!analyser) return;
   analyser.getFloatTimeDomainData(samples);
+  let energy = 0;
+  for (let i = 0; i < samples.length; i += 2) energy += samples[i] * samples[i];
+  const voiceRms = Math.sqrt(energy / (samples.length / 2));
+  const speaking = voiceRms > 0.022;
+  const baseVolume = Number($("worshipVolume").value) / 100;
+  const ducked = speaking && $("worshipDuck")?.checked;
+  pianoBus.gain.setTargetAtTime(baseVolume * (ducked ? 0.42 : 1), audio.currentTime, ducked ? 0.08 : 0.45);
+  if ($("worshipKey").value !== "auto") return;
   const midi = detectPitch(samples, audio.sampleRate);
   if (midi === null) return;
   notes.push(midi); if (notes.length > HISTORY_LIMIT) notes.shift();
@@ -170,6 +178,7 @@ function mount() {
     <select id="worshipMode" style="width:100%;margin-bottom:8px"><option value="major">Major</option><option value="minor">Minor</option></select>
     <label class="n">Tempo <span id="worshipTempoValue">72 BPM</span><input id="worshipTempo" type="range" min="55" max="125" value="72" style="width:100%"></label>
     <label class="n">Music level <input id="worshipVolume" type="range" min="0" max="35" value="14" style="width:100%"></label>
+    <label class="n"><input id="worshipDuck" type="checkbox" checked> Automatically lower music while speaking or singing</label>
     <div class="row" style="display:flex;gap:8px;align-items:center;margin:8px 0">
       <button id="worshipStart" type="button">Start accompaniment</button>
       <strong id="worshipChord" class="n">Ready</strong>
