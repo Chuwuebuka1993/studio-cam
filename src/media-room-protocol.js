@@ -20,6 +20,21 @@ export function normalizeCameraName(value) {
   return clean || null;
 }
 
+export function setMediaCameraConnected(room, cameraId, connected) {
+  if (!room || !Array.isArray(room.cameras)) return false;
+  const camera = room.cameras.find(item => item.cameraId === cameraId);
+  if (!camera) return false;
+  camera.connected = Boolean(connected);
+  return true;
+}
+
+export function removeMediaCameraAssignment(room, cameraId) {
+  if (!room || !Array.isArray(room.cameras)) return false;
+  const before = room.cameras.length;
+  room.cameras = room.cameras.filter(item => item.cameraId !== cameraId);
+  return room.cameras.length !== before;
+}
+
 export function parseMediaSignal(raw) {
   if (typeof raw !== "string" || raw.length > 256_000) return null;
   try {

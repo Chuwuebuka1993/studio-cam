@@ -1,6 +1,6 @@
 import { isAllowedOrigin, isRoomId, parseSignalMessage, MAX_VIEWERS, ROOM_TTL_MS } from "./room-protocol.js";
 import { isMeetingId, normalizeMeetingCapacity, normalizeDisplayName, parseMeetingMessage, MEETING_TTL_MS, buildMeetingInviteUrl } from "./meeting-protocol.js";
-import { isMediaRoomId, normalizeMediaCapacity, normalizeCameraName, parseMediaSignal, MEDIA_ROOM_TTL_MS, buildMediaInviteUrl, isMediaSignalAllowedForRole } from "./media-room-protocol.js";
+import { isMediaRoomId, normalizeMediaCapacity, normalizeCameraName, parseMediaSignal, MEDIA_ROOM_TTL_MS, buildMediaInviteUrl, isMediaSignalAllowedForRole, setMediaCameraConnected, removeMediaCameraAssignment } from "./media-room-protocol.js";
 
 const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra }
@@ -411,7 +411,10 @@ export class StudioMediaRoom {
     const pair = new WebSocketPair(), client = pair[0], server = pair[1];
     this.state.acceptWebSocket(server);
     server.serializeAttachment(attachment);
-    if (attachment.role === "camera") this.sendRole("controller", { type: "camera-joined", ...attachment });
+    if (attachment.role === "camera") {
+      await this.setCameraConnected(attachment.cameraId, true);
+      this.sendRole("controller", { type: "camera-joined", ...attachment });
+    }
     else {
       for (const socket of this.state.getWebSockets()) {
         const info = socket.deserializeAttachment();
@@ -425,10 +428,19 @@ export class StudioMediaRoom {
   async webSocketMessage(socket, raw) {
     const sender = socket.deserializeAttachment(), message = parseMediaSignal(raw);
     if (!sender || !message || !isMediaSignalAllowedForRole(message, sender.role)) return;
-    if (message.type === "camera-left" && sender.role === "camera") { await this.removeCamera(sender.cameraId); return; }
+    if (message.type === "camera-left" && sender.role === "camera") {
+      await this.setCameraConnected(sender.cameraId, false);
+      this.sendRole("controller", { type: "camera-left", cameraId: sender.cameraId, peerId: sender.peerId });
+      return;
+    }
     if (message.type === "kick" && sender.role === "controller") {
       const target = this.state.getWebSockets().find(s => s.deserializeAttachment()?.peerId === message.to && s.deserializeAttachment()?.role === "camera");
-      if (target) { this.send(target, { type: "kick" }); try { target.close(1000, "removed-by-controller"); } catch {} }
+      if (target) {
+        const info = target.deserializeAttachment();
+        await this.removeCamera(info.cameraId);
+        this.send(target, { type: "kick" });
+        try { target.close(1000, "removed-by-controller"); } catch {}
+      }
       return;
     }
     const target = this.state.getWebSockets().find(s => s.deserializeAttachment()?.peerId === message.to);
@@ -446,16 +458,22 @@ export class StudioMediaRoom {
     }
     if (info?.role === "camera") {
       this.sendRole("controller", { type: "camera-left", cameraId: info.cameraId, peerId: info.peerId });
-      await this.removeCamera(info.cameraId, false);
+      await this.setCameraConnected(info.cameraId, false);
     }
   }
   async webSocketError(socket) { await this.webSocketClose(socket); }
+  async setCameraConnected(cameraId, connected) {
+    const room = await this.state.storage.get("mediaRoom");
+    if (!room || !setMediaCameraConnected(room, cameraId, connected)) return false;
+    await this.state.storage.put("mediaRoom", room);
+    return true;
+  }
   async removeCamera(cameraId, notify = true) {
     const room = await this.state.storage.get("mediaRoom");
-    if (!room) return;
-    room.cameras = room.cameras.filter(item => item.cameraId !== cameraId);
+    if (!room || !removeMediaCameraAssignment(room, cameraId)) return false;
     await this.state.storage.put("mediaRoom", room);
     if (notify) this.sendRole("controller", { type: "camera-removed", cameraId });
+    return true;
   }
   async endRoom(reason) {
     await this.state.storage.delete("mediaRoom");
