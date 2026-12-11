@@ -130,9 +130,6 @@ export class StudioRoom {
   webSocketMessage(socket, raw) { this.onMessage(socket, raw); }
   webSocketClose(socket, code, reason) { this.onClose(socket); try { if (code >= 1000 && code < 5000 && ![1004,1005,1006,1015].includes(code)) socket.close(code, reason); else socket.close(); } catch {} }
   webSocketError(socket) { this.onClose(socket); }
-  webSocketMessage(socket, raw) { this.onMessage(socket, raw); }
-  webSocketClose(socket, code, reason) { this.onClose(socket); try { if (code >= 1000 && code < 5000 && ![1004,1005,1006,1015].includes(code)) socket.close(code, reason); else socket.close(); } catch {} }
-  webSocketError(socket) { this.onClose(socket); }
   onMessage(socket, raw) {
     const sender = socket.deserializeAttachment();
     const message = parseSignalMessage(raw);
