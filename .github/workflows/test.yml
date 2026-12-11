@@ -1,7 +1,7 @@
 name: Studio Cam checks
 on:
   push:
-    branches: [feature/studio-cam-creator-suite]
+    branches: [feature/studio-cam-creator-suite, feature/studio-cam-meetings-v1]
   pull_request:
     branches: [main]
 jobs:
@@ -15,3 +15,4 @@ jobs:
       - run: npm test
       - run: node --check src/worker.js
       - run: node --check session-client.js
+      - run: node --check meeting-client.js
