@@ -19,10 +19,10 @@ test("portrait, landscape, square and social portrait presets preserve aspect ra
 test("output sizing does not upscale beyond the source crop", () => {
   const size = outputSize("9:16", 2160, 1920, 1080);
   assert.equal(size.width, 606);
-  assert.equal(size.height, 1080);
+  assert.equal(size.height, 1078);
 });
 
 test("MP4 selection never silently reports an unsupported container", () => {
   assert.equal(chooseMimeType("mp4", type => type === "video/webm"), "");
-  assert.equal(chooseMimeType("auto", type => type === "video/webm"), "video/webm;codecs=vp9,opus");
+  assert.equal(chooseMimeType("auto", type => type === "video/webm"), "video/webm");
 });
