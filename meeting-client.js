@@ -290,7 +290,7 @@ async function leaveMeeting(closeRoom=true){
   window.stopStudioCamProgramStream?.();
   if(meeting.role==="guest")meeting.localStream?.getTracks().forEach(t=>t.stop());
   else window.stopStudioCamShare?.();
-  meeting.socket=null;meeting.localStream=null;meeting.id="";meeting.token="";meeting.role="";meeting.selfId="";meeting.requests.clear();meeting.closed=false;
+  meeting.socket=null;meeting.localStream=null;meeting.stageVideoTrack=null;meeting.id="";meeting.token="";meeting.role="";meeting.selfId="";meeting.requests.clear();meeting.closed=false;
   byId("afaMeetRoom").classList.add("hidden");byId("afaMeetControls").classList.add("hidden");byId("afaMeetWelcome").classList.remove("hidden");
   document.body.classList.remove("afa-meeting-guest");byId("afaMeetCount").textContent="Not connected";
   byId("afaMeetRequests").innerHTML='<p class="muted">No pending requests.</p>';byId("afaMeetPeople").innerHTML="";byId("afaMeetTiles").innerHTML="";
