@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Studio Cam</title>
+<meta name="claude:search" content="A browser camera studio for media teams. Switch or combine several cameras, apply sharpening and cinematic or drone-style colour looks, use lens zoom and exposure where the device allows, clean up mic noise, take photos and record video. Similar to OBS or a camera app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#0e0f12;--p:#181a20;--t:#f2f3f5;--m:#9aa0ab;--a:#e8b44c;--b:#2a2d36;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f4f5f7;--p:#fff;--t:#16181d;--m:#5d6470;--a:#b8791a;--b:#d9dce2}}
+:root[data-theme="dark"]{--bg:#0e0f12;--p:#181a20;--t:#f2f3f5;--m:#9aa0ab;--a:#e8b44c;--b:#2a2d36}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;max-width:760px;margin:auto;padding:12px}
+h1{font-size:18px;margin:4px 0 10px}h1 span{color:var(--a)}
+.stage{position:relative;background:#000;border-radius:12px;overflow:hidden}
+canvas{width:100%;max-height:44vh;object-fit:contain;display:block;background:#000}
+.grid{position:absolute;inset:0;pointer-events:none;display:none;background:linear-gradient(90deg,transparent 33%,#fff6 33%,#fff6 33.3%,transparent 33.3%,transparent 66.6%,#fff6 66.6%,#fff6 66.9%,transparent 66.9%),linear-gradient(transparent 33%,#fff6 33%,#fff6 33.3%,transparent 33.3%,transparent 66.6%,#fff6 66.6%,#fff6 66.9%,transparent 66.9%)}
+.rec{position:absolute;top:8px;left:8px;background:#d33;color:#fff;font-size:12px;padding:2px 8px;border-radius:10px;display:none}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+button,select{background:var(--p);color:var(--t);border:1px solid var(--b);border-radius:10px;padding:10px 12px;font:inherit;min-height:44px}
+button.main{background:var(--a);color:#111;border-color:var(--a);font-weight:600}
+button.on{border-color:var(--a);color:var(--a)}
+details{background:var(--p);border:1px solid var(--b);border-radius:12px;margin:8px 0;padding:0 12px}
+summary{padding:12px 0;font-weight:600;cursor:pointer}
+details>div{padding-bottom:12px}
+label.s{display:block;margin:8px 0;color:var(--m);font-size:13px}
+label.s input{width:100%}
+label.c{display:flex;gap:8px;align-items:center;margin:6px 0}
+select{width:100%;margin:4px 0}
+.meter{height:8px;background:var(--b);border-radius:4px;overflow:hidden;margin-top:6px}.meter i{display:block;height:100%;width:0;background:var(--a)}
+#lib{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#lib a{display:block;background:#000;border-radius:8px;overflow:hidden;aspect-ratio:1;position:relative}
+#lib img,#lib video{width:100%;height:100%;object-fit:cover}
+.note{color:var(--m);font-size:13px}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding-bottom:2px}
+.top .row{margin:6px 0;flex-wrap:nowrap}.top .row button{padding:8px 4px;min-height:40px;font-size:13px;flex:1}
+.zb{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px}.zb button{min-height:34px;padding:4px 12px;border-radius:18px;background:#000a;color:#fff;border-color:#fff4}
+#vw{display:none;position:fixed;inset:0;background:#000e;z-index:20;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:10px}#vw img,#vw video{max-width:100%;max-height:72vh}
+a.btn{background:var(--a);color:#111;border-radius:10px;padding:12px 18px;font-weight:600;text-decoration:none}
+#msg{color:var(--a);min-height:20px;font-size:13px}
+</style></head><body>
+<h1>Studio <span>Cam</span></h1>
+<div class="top"><div class="stage"><canvas id="cv" width="1280" height="720"></canvas><div class="zb"><button data-z="1">1×</button><button data-z="2">2×</button><button data-z="3">3×</button></div><div class="grid" id="grid"></div><div class="rec" id="recb">● REC</div></div>
+<div id="msg"></div>
+<div class="row">
+<button class="main" id="bStart">Start camera</button>
+<button id="bNext">Next camera</button>
+<button id="bPhoto">Photo</button>
+<button id="bRec">Record</button>
+<button id="bAuto" class="on">Auto</button>
+</div></div>
+<details open><summary>Cameras</summary><div>
+<label class="note">Main camera</label><select id="c1"></select>
+<label class="note">Second camera</label><select id="c2"><option value="">None</option></select>
+<label class="note">Layout</label><select id="lay"><option value="single">Main only</option><option value="pip">Picture in picture</option><option value="split">Side by side</option></select>
+<label class="note">Quality</label><select id="q"><option value="720">HD 720p</option><option value="1080" selected>Full HD 1080p</option><option value="2160">4K (if supported)</option></select>
+</div></details>
+<details open><summary>Look</summary><div>
+<div class="row" id="pre"></div><div id="sl"></div>
+<label class="c"><input type="checkbox" id="gr"> Rule-of-thirds grid</label>
+<label class="c"><input type="checkbox" id="mi"> Mirror</label>
+</div></details>
+<details><summary>Lens and exposure</summary><div id="hw" class="note">Start the camera to see what it allows.</div></details>
+<details><summary>Voice and noise</summary><div>
+<label class="note">Microphone</label><select id="mic"></select>
+<label class="c"><input type="checkbox" id="ns" checked> Noise suppression</label>
+<label class="c"><input type="checkbox" id="ec" checked> Echo cancellation</label>
+<label class="c"><input type="checkbox" id="ag" checked> Auto volume</label>
+<div class="meter"><i id="lvl"></i></div>
+</div></details>
+<details open><summary>Content library</summary><div><div id="lib"></div>
+<p class="note" id="libn">Photos and videos you capture appear here. Tap one to view and save it.</p></div></details>
+<p class="note">Looks are applied to what you record and photograph. Library clears when you close the page. Team login, shared storage and multi-platform live come in the next stages.</p>
+<div id="vw"></div>
+<svg width="0" height="0" style="position:absolute"><filter id="fx" color-interpolation-filters="sRGB"><feConvolveMatrix id="kn" order="3" kernelMatrix="0 0 0 0 1 0 0 0 0" preserveAlpha="true"/><feColorMatrix id="cm" type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"/></filter></svg>
+<script>
+const $=s=>document.querySelector(s),cv=$('#cv'),ctx=cv.getContext('2d');
+const v1=document.createElement('video'),v2=document.createElement('video');
+[v1,v2].forEach(v=>{v.muted=true;v.playsInline=true});
+let s1,s2,sa,rec,chunks=[],lib=[],an,anD,rTimer;
+const S={sharp:.3,bright:1,contrast:1.05,sat:1.1,warm:0,vig:0,bars:0,zoom:1};
+const P={Natural:{sharp:.2,bright:1,contrast:1,sat:1,warm:0,vig:0,bars:0},
+'Clean Pro':{sharp:.45,bright:1.05,contrast:1.08,sat:1.1,warm:.1,vig:.1,bars:0},
+Cinematic:{sharp:.3,bright:.97,contrast:1.2,sat:.92,warm:.25,vig:.45,bars:1},
+'Drone Vivid':{sharp:.6,bright:1.05,contrast:1.15,sat:1.35,warm:-.1,vig:.15,bars:0}};
+const SL=[['sharp','Sharpness',0,1,.05],['bright','Brightness',.6,1.5,.01],['contrast','Contrast',.7,1.5,.01],['sat','Colour',.5,1.8,.01],['warm','Warmth',-1,1,.05],['vig','Vignette',0,.8,.05],['zoom','Digital zoom',1,4,.05]];
+const msg=t=>$('#msg').textContent=t||'';
+function slider(box,name,min,max,step,val,fn){const l=document.createElement('label');l.className='s';l.textContent=name;const i=document.createElement('input');i.type='range';Object.assign(i,{min,max,step,value:val});i.oninput=()=>fn(+i.value);l.append(i);box.append(l);return i}
+const sl=$('#sl'),sliders={};
+SL.forEach(([k,n,a,b,st])=>sliders[k]=slider(sl,n,a,b,st,S[k],v=>{S[k]=v;fx();if(k!=='zoom')setAuto(0)}));
+Object.keys(P).forEach(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{setAuto(0);Object.assign(S,P[n]);for(const k in sliders)sliders[k].value=S[k];fx();document.querySelectorAll('#pre button').forEach(x=>x.classList.toggle('on',x===b))};$('#pre').append(b)});
+let auto=1;const c2=document.createElement('canvas');c2.width=64;c2.height=36;const sx=c2.getContext('2d',{willReadFrequently:true});
+function setAuto(on){auto=on;$('#bAuto').classList.toggle('on',!!on)}
+$('#bAuto').onclick=()=>setAuto(!auto);
+document.querySelectorAll('.zb button').forEach(b=>b.onclick=()=>{S.zoom=+b.dataset.z;sliders.zoom.value=S.zoom});
+setInterval(()=>{if(!auto||!s1||!v1.videoWidth)return;sx.drawImage(v1,0,0,64,36);const d=sx.getImageData(0,0,64,36).data,n=d.length/4,ys=[];let r=0,b=0;for(let i=0;i<d.length;i+=4){r+=d[i];b+=d[i+2];ys.push((.299*d[i]+.587*d[i+1]+.114*d[i+2])/255)}
+const m=ys.reduce((a,c)=>a+c,0)/n,sd=Math.sqrt(ys.reduce((a,c)=>a+(c-m)**2,0)/n);r/=n*255;b/=n*255;
+const cl=(x,a,c)=>Math.min(c,Math.max(a,x)),sm=(k,t)=>{S[k]+=(t-S[k])*.25;sliders[k].value=S[k]};
+sm('bright',cl(.47/Math.max(m,.05),.75,1.5));sm('contrast',cl(.22/Math.max(sd,.03),.95,1.35));sm('warm',cl((b-r)*3,-.5,.5));sm('sat',1.12);sm('sharp',.45);fx()},400);
+function fx(){const a=S.sharp,w=S.warm*.15;$('#kn').setAttribute('kernelMatrix',`0 ${-a} 0 ${-a} ${1+4*a} ${-a} 0 ${-a} 0`);$('#cm').setAttribute('values',`${1+w} 0 0 0 0 0 1 0 0 0 0 0 ${1-w} 0 0 0 0 0 1 0`)}
+fx();
+$('#gr').onchange=e=>$('#grid').style.display=e.target.checked?'block':'none';
+function put(v,x,y,w,h,z){const vw=v.videoWidth,vh=v.videoHeight,r=w/h;let sw=vw,sh=vw/r;if(sh>vh){sh=vh;sw=vh*r}sw/=z;sh/=z;ctx.drawImage(v,(vw-sw)/2,(vh-sh)/2,sw,sh,x,y,w,h)}
+function draw(){requestAnimationFrame(draw);
+if(an){an.getByteTimeDomainData(anD);let m=0;for(const x of anD)m=Math.max(m,Math.abs(x-128));$('#lvl').style.width=Math.min(100,m/90*100)+'%'}
+if(!s1||!v1.videoWidth)return;
+const sc=Math.min(1,1920/v1.videoWidth),W=Math.round(v1.videoWidth*sc),H=Math.round(v1.videoHeight*sc);
+if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+const F=`brightness(${S.bright}) contrast(${S.contrast}) saturate(${S.sat}) url(#fx)`;
+const nat='filter' in ctx;if(nat)ctx.filter=F;else cv.style.filter=F;
+ctx.save();if($('#mi').checked){ctx.translate(W,0);ctx.scale(-1,1)}
+const L=$('#lay').value,two=s2&&v2.videoWidth;
+if(L==='split'&&two){put(v1,0,0,W/2,H,S.zoom);put(v2,W/2,0,W/2,H,S.zoom)}
+else{put(v1,0,0,W,H,S.zoom);if(L==='pip'&&two){const w=W*.28,h=H*.28;put(v2,W-w-16,H-h-16,w,h,1)}}
+ctx.restore();if(nat)ctx.filter='none';
+if(S.vig>0){const g=ctx.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,W*.65);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,`rgba(0,0,0,${S.vig*1.4})`);ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+if(S.bars){const b=(H-W/2.39)/2;if(b>0){ctx.fillStyle='#000';ctx.fillRect(0,0,W,b);ctx.fillRect(0,H-b,W,b)}}}
+draw();
+const open=(id,q)=>navigator.mediaDevices.getUserMedia({video:{deviceId:id?{exact:id}:undefined,width:{ideal:q*16/9},height:{ideal:q},frameRate:{ideal:30}},audio:false});
+async function lists(){const d=await navigator.mediaDevices.enumerateDevices(),c=d.filter(x=>x.kind==='videoinput'),m=d.filter(x=>x.kind==='audioinput');
+const keep=[$('#c1').value,$('#c2').value,$('#mic').value];
+$('#c1').innerHTML=c.map((x,i)=>`<option value="${x.deviceId}">${x.label||'Camera '+(i+1)}</option>`).join('');
+$('#c2').innerHTML='<option value="">None</option>'+c.map((x,i)=>`<option value="${x.deviceId}">${x.label||'Camera '+(i+1)}</option>`).join('');
+$('#mic').innerHTML=m.map((x,i)=>`<option value="${x.deviceId}">${x.label||'Mic '+(i+1)}</option>`).join('');
+[['#c1',0],['#c2',1],['#mic',2]].forEach(([s,i])=>{if([...$(s).options].some(o=>o.value===keep[i]))$(s).value=keep[i]})}
+function stop(s){s&&s.getTracks().forEach(t=>t.stop())}
+async function go(){try{msg();stop(s1);stop(s2);stop(sa);s2=null;const q=+$('#q').value;
+s1=await open($('#c1').value,q);v1.srcObject=s1;await v1.play();
+if($('#c2').value&&$('#c2').value!==$('#c1').value){try{s2=await open($('#c2').value,720);v2.srcObject=s2;await v2.play()}catch(e){msg('Second camera could not open (some phones allow only one at a time).')}}
+try{sa=await navigator.mediaDevices.getUserMedia({audio:{deviceId:$('#mic').value?{exact:$('#mic').value}:undefined,noiseSuppression:$('#ns').checked,echoCancellation:$('#ec').checked,autoGainControl:$('#ag').checked}});
+const ac=new (window.AudioContext||window.webkitAudioContext)();an=ac.createAnalyser();an.fftSize=512;anD=new Uint8Array(512);ac.createMediaStreamSource(sa).connect(an)}catch(e){msg('Microphone unavailable.')}
+caps();$('#bStart').textContent='Restart camera'}catch(e){msg('Could not start: '+e.message)}}
+$('#bStart').onclick=async()=>{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return msg('This browser or view blocks the camera. Open the link directly in Chrome or Safari, not inside another app.');let t;try{try{t=await navigator.mediaDevices.getUserMedia({video:true,audio:true})}catch(e){if(e.name==='NotAllowedError')throw e;t=await navigator.mediaDevices.getUserMedia({video:true})}t.getTracks().forEach(x=>x.stop());await lists();go()}catch(e){const n=e.name;msg(n==='NotAllowedError'?'Camera blocked. Tap the lock or camera icon in the address bar, set Camera and Microphone to Allow, reload, and try again. If this page is inside the Claude app or another app, open it in Chrome or Safari instead.':n==='NotFoundError'?'No camera found on this device.':n==='NotReadableError'?'Another app is using the camera. Close it and try again.':'Could not start ('+n+'). Open the link directly in Chrome or Safari.')}};
+['#c1','#c2','#q','#mic','#ns','#ec','#ag'].forEach(s=>$(s).onchange=()=>s1&&go());
+$('#bNext').onclick=()=>{const o=$('#c1');if(o.options.length>1){o.selectedIndex=(o.selectedIndex+1)%o.options.length;s1?go():0}};
+function caps(){const t=s1.getVideoTracks()[0],c=t.getCapabilities?t.getCapabilities():{},st=t.getSettings(),b=$('#hw');b.innerHTML='';
+const ap=o=>t.applyConstraints({advanced:[o]}).catch(()=>{});
+if(c.zoom)slider(b,'Lens zoom',c.zoom.min,c.zoom.max,c.zoom.step||.1,st.zoom||c.zoom.min,v=>ap({zoom:v}));
+if(c.exposureCompensation)slider(b,'Exposure',c.exposureCompensation.min,c.exposureCompensation.max,c.exposureCompensation.step||.1,st.exposureCompensation||0,v=>ap({exposureCompensation:v}));
+if(c.torch){const x=document.createElement('button');x.textContent='Light';x.onclick=()=>{x.classList.toggle('on');ap({torch:x.classList.contains('on')})};b.append(x)}
+if(c.focusMode&&c.focusMode.includes('continuous'))ap({focusMode:'continuous'});
+if(!b.children.length)b.textContent='This camera gives the browser no lens controls. Use the Look settings instead.'}
+function add(type,url,ext){lib.unshift({type,url,ext});$('#libn').style.display='none';$('#lib').innerHTML=lib.map((x,i)=>`<a href="#" data-i="${i}">${x.type==='photo'?`<img src="${x.url}">`:`<video src="${x.url}#t=0.1" preload="metadata" muted playsinline></video>`}</a>`).join('')}
+$('#lib').onclick=e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();const x=lib[a.dataset.i],w=$('#vw');w.innerHTML=(x.type==='photo'?`<img src="${x.url}">`:`<video src="${x.url}" controls autoplay playsinline></video>`)+`<div class="row"><a class="btn" href="${x.url}" download="studio-${Date.now()}.${x.ext}">Save</a><button id="vc">Close</button></div>`;w.style.display='flex';$('#vc').onclick=()=>{w.style.display='none';w.innerHTML=''}};
+$('#bPhoto').onclick=()=>{if(!s1)return msg('Start the camera first.');cv.toBlob(b=>add('photo',URL.createObjectURL(b),'png'),'image/png')};
+$('#bRec').onclick=()=>{if(!s1)return msg('Start the camera first.');
+if(rec&&rec.state==='recording'){rec.stop();return}
+const st=cv.captureStream(30);sa&&sa.getAudioTracks().forEach(t=>st.addTrack(t));
+const mt=['video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
+rec=new MediaRecorder(st,mt?{mimeType:mt,videoBitsPerSecond:12e6}:{});chunks=[];
+rec.ondataavailable=e=>chunks.push(e.data);
+rec.onstop=()=>{add('video',URL.createObjectURL(new Blob(chunks,{type:rec.mimeType})),rec.mimeType.includes('mp4')?'mp4':'webm');$('#recb').style.display='none';$('#bRec').textContent='Record'};
+rec.start();$('#recb').style.display='block';$('#bRec').textContent='Stop'};
+</script></body></html>
