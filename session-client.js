@@ -162,7 +162,6 @@ function stopOwnerMedia() {
 async function endSession() {
   state.closed = true;
   try {
-    if (state.socket?.readyState === WebSocket.OPEN) send({type:"session-ended"});
     await fetch(state.service + "/api/rooms/" + state.roomId, {
       method:"DELETE", headers:{authorization:"Bearer " + state.ownerToken}
     });
