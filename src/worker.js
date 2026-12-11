@@ -1,6 +1,6 @@
 import { isAllowedOrigin, isRoomId, parseSignalMessage, MAX_VIEWERS, ROOM_TTL_MS } from "./room-protocol.js";
 import { isMeetingId, normalizeMeetingCapacity, normalizeDisplayName, parseMeetingMessage, MEETING_TTL_MS } from "./meeting-protocol.js";
-import { isMediaRoomId, normalizeMediaCapacity, normalizeCameraName, parseMediaSignal, MEDIA_ROOM_TTL_MS } from "./media-room-protocol.js";
+import { isMediaRoomId, normalizeMediaCapacity, normalizeCameraName, parseMediaSignal, MEDIA_ROOM_TTL_MS, buildMediaInviteUrl } from "./media-room-protocol.js";
 
 const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra }
@@ -90,7 +90,7 @@ export default {
       if (!created.ok) return json({ error: "media_room_creation_failed" }, 503, cors(origin));
       const appOrigin = (env.APP_ORIGIN || "https://chuwuebuka1993.github.io/studio-cam").replace(/\/$/, "");
       return json({ roomId, controllerToken, capacity, expiresAt,
-        controllerUrl: appOrigin + "/?mediaControl=" + roomId + "&controlKey=" + controllerToken + "&server=" + encodeURIComponent(url.origin)
+        controllerUrl: buildMediaInviteUrl(appOrigin, { roomId, role: "controller", token: controllerToken, serverOrigin: url.origin })
       }, 201, cors(origin));
     }
     const mediaMatch = url.pathname.match(/^\/api\/media-rooms\/([a-f0-9]{24})(?:\/cameras|\/ws)?$/);
@@ -111,7 +111,7 @@ export default {
         const result = await issued.json();
         if (!issued.ok) return json(result, issued.status, cors(origin));
         const appOrigin = (env.APP_ORIGIN || "https://chuwuebuka1993.github.io/studio-cam").replace(/\/$/, "");
-        return json({ cameraId, cameraName, cameraUrl: appOrigin + "/?mediaCamera=" + roomId + "&cameraKey=" + cameraToken + "&cameraId=" + cameraId + "&server=" + encodeURIComponent(url.origin) }, 201, cors(origin));
+        return json({ cameraId, cameraName, cameraUrl: buildMediaInviteUrl(appOrigin, { roomId, role: "camera", token: cameraToken, cameraId, serverOrigin: url.origin }) }, 201, cors(origin));
       }
       if (url.pathname.endsWith("/ws")) {
         if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return json({ error: "websocket_required" }, 426, cors(origin));
