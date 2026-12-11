@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_MEDIA_CAMERAS, MAX_MEDIA_CAMERAS, MEDIA_ROOM_TTL_MS,
-  isMediaRoomId, normalizeMediaCapacity, normalizeCameraName, parseMediaSignal, buildMediaInviteUrl
+  isMediaRoomId, normalizeMediaCapacity, normalizeCameraName, parseMediaSignal, buildMediaInviteUrl, isMediaSignalAllowedForRole
 } from "../src/media-room-protocol.js";
 
 test("media rooms default to six camera sources and allow larger bounded coverage rooms", () => {
@@ -75,4 +75,15 @@ test("media invite builder rejects insecure app origins and invalid camera IDs",
     token: "camera-secret-token-123456789", cameraId: "bad",
     serverOrigin: "https://sessions.example.workers.dev"
   }));
+});
+
+
+test("media signalling enforces controller and camera role boundaries", () => {
+  assert.equal(isMediaSignalAllowedForRole({type:"offer"}, "controller"), true);
+  assert.equal(isMediaSignalAllowedForRole({type:"kick"}, "controller"), true);
+  assert.equal(isMediaSignalAllowedForRole({type:"answer"}, "controller"), false);
+  assert.equal(isMediaSignalAllowedForRole({type:"answer"}, "camera"), true);
+  assert.equal(isMediaSignalAllowedForRole({type:"camera-left"}, "camera"), true);
+  assert.equal(isMediaSignalAllowedForRole({type:"kick"}, "camera"), false);
+  assert.equal(isMediaSignalAllowedForRole({type:"offer"}, "unknown"), false);
 });
