@@ -3,7 +3,7 @@ export function luminance(red, green, blue) {
 }
 
 export function analyzeMonitorFrame(rgba, width, height, options = {}) {
-  if (!rgba || !Number.isInteger(width) || !Number.isInteger(height) || width < 3 || height < 3 ||
+  if (!rgba || !Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 ||
       rgba.length < width * height * 4) throw new TypeError("A valid RGBA frame is required");
   const step = Math.max(1, Math.floor(options.step || 2));
   const bins = 64, histogram = Array(bins).fill(0);
