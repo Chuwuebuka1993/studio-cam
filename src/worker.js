@@ -97,7 +97,7 @@ export default {
     if (mediaMatch && isMediaRoomId(mediaMatch[1])) {
       const roomId = mediaMatch[1], stub = env.MEDIA_ROOMS.get(env.MEDIA_ROOMS.idFromName(roomId));
       if (url.pathname.endsWith("/cameras") && request.method === "POST") {
-        const controllerToken = (request.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+        const controllerToken = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
         if (!controllerToken) return json({ error: "controller_token_required" }, 401, cors(origin));
         let body;
         try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, cors(origin)); }
@@ -111,14 +111,14 @@ export default {
         const result = await issued.json();
         if (!issued.ok) return json(result, issued.status, cors(origin));
         const appOrigin = (env.APP_ORIGIN || "https://chuwuebuka1993.github.io/studio-cam").replace(/\/$/, "");
-        return json({ cameraId, cameraName, cameraUrl: appOrigin + "/?mediaCamera=" + roomId + "&cameraKey=" + cameraToken + "&server=" + encodeURIComponent(url.origin) }, 201, cors(origin));
+        return json({ cameraId, cameraName, cameraUrl: appOrigin + "/?mediaCamera=" + roomId + "&cameraKey=" + cameraToken + "&cameraId=" + cameraId + "&server=" + encodeURIComponent(url.origin) }, 201, cors(origin));
       }
       if (url.pathname.endsWith("/ws")) {
         if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return json({ error: "websocket_required" }, 426, cors(origin));
         return stub.fetch(request);
       }
       if (request.method === "DELETE") {
-        const token = (request.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+        const token = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
         if (!token) return json({ error: "controller_token_required" }, 401, cors(origin));
         const response = await stub.fetch("https://media.internal/_close", { method: "POST", headers: { authorization: "Bearer " + token } });
         return new Response(response.body, { status: response.status, headers: { ...Object.fromEntries(response.headers), ...cors(origin) } });
@@ -374,7 +374,7 @@ export class StudioMediaRoom {
     }
     if (url.pathname === "/_issue-camera" && request.method === "POST") {
       const room = await this.state.storage.get("mediaRoom");
-      const token = (request.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+      const token = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
       if (!room || await hash(token) !== room.controllerHash) return json({ error: "unauthorized" }, 401);
       if (room.expiresAt < Date.now()) return json({ error: "media_room_expired" }, 410);
       const camera = await request.json();
@@ -387,7 +387,7 @@ export class StudioMediaRoom {
     }
     if (url.pathname === "/_close" && request.method === "POST") {
       const room = await this.state.storage.get("mediaRoom");
-      const token = (request.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+      const token = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
       if (!room || await hash(token) !== room.controllerHash) return json({ error: "unauthorized" }, 401);
       await this.endRoom("controller-ended");
       return json({ ok: true });
