@@ -292,17 +292,17 @@ window.getStudioCamStream=()=>{
  return sessionOutputStream
 };window.stopStudioCamShare=()=>{if(sessionOutputStream){sessionOutputStream.getTracks().forEach(t=>t.stop());sessionOutputStream=null}};
 let pc;const WK='studiocam.whip';try{$('#whip').value=localStorage.getItem(WK)||''}catch(e){}
-$('#bLive').onclick=async()=>{const b=$('#bLive'),n=$('#liveN');if(pc){pc.close();pc=null;liveStream&&liveStream.getTracks().forEach(t=>t.stop());window.stopStudioCamMediaProgramStream?.();window.stopStudioCamProgramStream?.();liveStream=null;b.textContent='Go live';b.classList.add('on');n.textContent='Stream stopped.';return}
+$('#bLive').onclick=async()=>{const b=$('#bLive'),n=$('#liveN');if(pc){pc.close();pc=null;liveStream&&liveStream.getTracks().forEach(t=>t.stop());window.stopStudioCamMediaProgramStream?.();window.stopStudioCamProgramStream?.();window.StudioCamWorship?.stopProgramMix?.();liveStream=null;b.textContent='Go live';b.classList.add('on');n.textContent='Stream stopped.';return}
 if(!s1){n.textContent='Start the camera first.';return}const u=$('#whip').value.trim();if(!/^https:\/\//.test(u)){n.textContent='Enter your relay server link. It must start with https://';return}
 try{localStorage.setItem(WK,u)}catch(e){}
-try{n.textContent='Connecting...';const mediaProgram=window.getStudioCamMediaProgramStream?.();liveStream=mediaProgram || window.getStudioCamProgramStream?.() || cv.captureStream(Math.min(60,Math.max(1,+$("#fps").value||30)));const st=liveStream;if(!mediaProgram){const audioSource=window.getStudioCamAudioOutputStream?.()||sa;audioSource&&audioSource.getAudioTracks().forEach(t=>st.addTrack(t))}
+try{n.textContent='Connecting...';const mediaProgram=window.getStudioCamMediaProgramStream?.();liveStream=mediaProgram ? (window.StudioCamWorship?.mixProgramStream?.(mediaProgram)||mediaProgram) : (window.getStudioCamProgramStream?.() || cv.captureStream(Math.min(60,Math.max(1,+$("#fps").value||30))));const st=liveStream;if(!mediaProgram){const audioSource=window.getStudioCamAudioOutputStream?.()||sa;audioSource&&audioSource.getAudioTracks().forEach(t=>st.addTrack(t))}
 pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});st.getTracks().forEach(t=>pc.addTrack(t,st));
 await pc.setLocalDescription(await pc.createOffer());
 await new Promise(r=>{if(pc.iceGatheringState==='complete')return r();pc.onicegatheringstatechange=()=>pc.iceGatheringState==='complete'&&r();setTimeout(r,3000)});
 const res=await fetch(u,{method:'POST',headers:{'Content-Type':'application/sdp'},body:pc.localDescription.sdp});
 if(!res.ok)throw new Error('server replied '+res.status);await pc.setRemoteDescription({type:'answer',sdp:await res.text()});
 pc.onconnectionstatechange=()=>{if(pc&&['failed','disconnected','closed'].includes(pc.connectionState)){n.textContent='Live connection ended.';b.textContent='Go live';b.classList.add('on');pc.close();pc=null;liveStream&&liveStream.getVideoTracks().forEach(t=>t.stop());liveStream=null}};
-b.textContent='Stop live';b.classList.remove('on');n.textContent='You are live to your relay server.'}catch(e){if(pc){pc.close();pc=null}liveStream&&liveStream.getTracks().forEach(t=>t.stop());window.stopStudioCamMediaProgramStream?.();window.stopStudioCamProgramStream?.();liveStream=null;n.textContent='Could not go live: '+e.message}};
+b.textContent='Stop live';b.classList.remove('on');n.textContent='You are live to your relay server.'}catch(e){if(pc){pc.close();pc=null}liveStream&&liveStream.getTracks().forEach(t=>t.stop());window.stopStudioCamMediaProgramStream?.();window.stopStudioCamProgramStream?.();window.StudioCamWorship?.stopProgramMix?.();liveStream=null;n.textContent='Could not go live: '+e.message}};
 $('#bImp').onclick=()=>$('#imp').click();
 const loadJS=u=>new Promise((r,j)=>{const t=document.createElement('script');t.src=u;t.onload=r;t.onerror=()=>j(new Error(u));document.head.append(t)});
 let up;
