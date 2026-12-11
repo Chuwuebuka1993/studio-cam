@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_MEDIA_CAMERAS, MAX_MEDIA_CAMERAS, MEDIA_ROOM_TTL_MS,
-  isMediaRoomId, normalizeMediaCapacity, normalizeCameraName, parseMediaSignal
+  isMediaRoomId, normalizeMediaCapacity, normalizeCameraName, parseMediaSignal, buildMediaInviteUrl
 } from "../src/media-room-protocol.js";
 
 test("media rooms default to six camera sources and allow larger bounded coverage rooms", () => {
@@ -39,4 +39,40 @@ test("media signalling rejects malformed or unauthorized message shapes", () => 
 
 test("media room lifetime is six hours or less", () => {
   assert.ok(MEDIA_ROOM_TTL_MS > 0 && MEDIA_ROOM_TTL_MS <= 6 * 60 * 60 * 1000);
+});
+
+
+test("private media invite credentials are carried only in URL fragments", () => {
+  const controller = new URL(buildMediaInviteUrl("https://example.com/studio-cam", {
+    roomId: "0123456789abcdef01234567",
+    role: "controller",
+    token: "controller-secret-token-123456",
+    serverOrigin: "https://sessions.example.workers.dev"
+  }));
+  assert.equal(controller.searchParams.get("mediaControl"), "0123456789abcdef01234567");
+  assert.equal(controller.searchParams.has("controlKey"), false);
+  assert.equal(new URLSearchParams(controller.hash.slice(1)).get("controlKey"), "controller-secret-token-123456");
+
+  const camera = new URL(buildMediaInviteUrl("https://example.com/studio-cam", {
+    roomId: "0123456789abcdef01234567",
+    role: "camera",
+    token: "camera-secret-token-123456789",
+    cameraId: "0123456789abcdef",
+    serverOrigin: "https://sessions.example.workers.dev"
+  }));
+  assert.equal(camera.searchParams.get("cameraId"), "0123456789abcdef");
+  assert.equal(camera.searchParams.has("cameraKey"), false);
+  assert.equal(new URLSearchParams(camera.hash.slice(1)).get("cameraKey"), "camera-secret-token-123456789");
+});
+
+test("media invite builder rejects insecure app origins and invalid camera IDs", () => {
+  assert.throws(() => buildMediaInviteUrl("http://example.com", {
+    roomId: "0123456789abcdef01234567", role: "controller",
+    token: "controller-secret-token-123456", serverOrigin: "https://sessions.example.workers.dev"
+  }));
+  assert.throws(() => buildMediaInviteUrl("https://example.com", {
+    roomId: "0123456789abcdef01234567", role: "camera",
+    token: "camera-secret-token-123456789", cameraId: "bad",
+    serverOrigin: "https://sessions.example.workers.dev"
+  }));
 });
