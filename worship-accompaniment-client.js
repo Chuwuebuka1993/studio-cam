@@ -210,6 +210,7 @@ window.StudioCamWorship = {
   stopProgramMix() {
     for (const item of programMixNodes) {
       try { item.source?.disconnect(); } catch {}
+      try { pianoBus?.disconnect(item.mix); } catch {}
       try { item.mix.stream.getTracks().forEach(track => track.stop()); } catch {}
     }
     programMixNodes = [];
