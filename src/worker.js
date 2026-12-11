@@ -118,7 +118,10 @@ export class StudioRoom {
     server.addEventListener("close", () => this.onClose(server));
     server.addEventListener("error", () => this.onClose(server));
     if (role === "viewer") this.sendToRole("owner", { type: "viewer-joined", peerId });
-    else this.send(server, { type: "owner-connected", peerId });
+    else {
+      this.sendToRole("viewer", { type: "owner-connected", peerId });
+      for (const viewer of viewers) this.send(server, { type: "viewer-joined", peerId: viewer.deserializeAttachment()?.peerId });
+    }
     return new Response(null, { status: 101, webSocket: client });
   }
   send(socket, payload) {
