@@ -6,7 +6,8 @@ import {
   isMeetingId,
   normalizeMeetingCapacity,
   normalizeDisplayName,
-  parseMeetingMessage
+  parseMeetingMessage,
+  buildMeetingInviteUrl
 } from "../src/meeting-protocol.js";
 
 test("meeting capacity defaults to four and cannot exceed the safe mesh limit", () => {
@@ -47,4 +48,17 @@ test("meeting signalling rejects oversized, unknown and malformed messages", () 
 test("meeting lifetime is finite and not the six-hour camera-share lifetime", () => {
   assert.ok(MEETING_TTL_MS > 0);
   assert.ok(MEETING_TTL_MS <= 3 * 60 * 60 * 1000);
+});
+
+
+test("meeting invitation credentials are kept in the URL fragment, not the query", () => {
+  const invite = new URL(buildMeetingInviteUrl("https://example.com/studio-cam", {
+    meetingId: "0123456789abcdef01234567",
+    inviteToken: "invite-secret-token-123456789",
+    serverOrigin: "https://sessions.example.workers.dev"
+  }));
+  assert.equal(invite.searchParams.get("meeting"), "0123456789abcdef01234567");
+  assert.equal(invite.searchParams.get("server"), "https://sessions.example.workers.dev");
+  assert.equal(invite.searchParams.has("invite"), false);
+  assert.equal(new URLSearchParams(invite.hash.slice(1)).get("invite"), "invite-secret-token-123456789");
 });
