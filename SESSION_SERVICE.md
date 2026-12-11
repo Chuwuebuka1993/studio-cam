@@ -24,6 +24,21 @@ This is the signalling/control plane for private Studio Cam watch sessions. It d
 
 The configured `ALLOWED_ORIGIN` must match the exact origin hosting Studio Cam. If using a custom domain or a different Pages URL, update it before deployment. `APP_ORIGIN` is the app base URL used to generate viewer links.
 
+
+## Moderated meetings
+
+The Worker also exposes a separate meeting API backed by the `MEETINGS` Durable Object binding (migration `v2`):
+
+- `POST /api/meetings` with `{ "consent": true, "hostName": "Host", "meetingName": "Studio Cam Meeting", "capacity": 4 }`
+- `GET /api/meetings/{meetingId}/ws?role=host|guest&token=...&name=...` (WebSocket upgrade)
+- `DELETE /api/meetings/{meetingId}` with `Authorization: Bearer <hostToken>`
+
+The host receives a private host token; guests receive a separate shared invitation token. Both are stored as SHA-256 hashes in the Durable Object. Guests are held pending until the host admits them. The host can reject or remove guests. Meeting capacity is clamped to 2–4 participants including the host, and the meeting expires after three hours.
+
+Meeting media is direct WebRTC peer-to-peer mesh, not an SFU. Each participant establishes a connection to every other admitted participant. The four-person ceiling is intentionally conservative; it is not a scalable Zoom replacement. Public STUN is configured in the browser, but there is no managed TURN or SFU in this release. Some carrier-grade NATs and restrictive mobile networks may fail to connect. Test across different networks before relying on the service.
+
+The meeting host can compose the participants into a browser canvas and use the existing WHIP output for a configured relay. External WhatsApp/Zoom links are opened in their original app/browser; the Worker cannot import media from those calls.
+
 ## Network and scaling limits
 
 This is direct WebRTC peer-to-peer delivery. The camera owner's upload bandwidth grows with each viewer, and some mobile networks/NATs require a TURN server. Configure TURN credentials in a future managed deployment before promising broad connectivity. For large audiences, use an SFU/media relay (for example MediaMTX in a properly secured deployment) and a separate viewer authorization layer. Do not expose an open relay.
