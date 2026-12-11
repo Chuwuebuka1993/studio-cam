@@ -135,7 +135,7 @@ const o=(a,n)=>a.map((x,i)=>`<option value="${x.deviceId}">${x.label||n+' '+(i+1
 $('#c1').innerHTML=o(c,'Camera');$('#c2').innerHTML='<option value="">None</option>'+o(c,'Camera');$('#mic').innerHTML=o(m,'Mic');
 [['#c1',0],['#c2',1],['#mic',2]].forEach(([s,i])=>{if([...$(s).options].some(o=>o.value===keep[i]))$(s).value=keep[i]})}
 const stop=s=>s&&s.getTracks().forEach(t=>t.stop());
-async function go(){try{msg();if(rec&&rec.state==='recording')rec.stop();if(pc){pc.close();pc=null;$('#bLive').textContent='Go live';$('#bLive').classList.add('on')}if(liveStream){liveStream.getVideoTracks().forEach(t=>t.stop());liveStream=null}if(audioCtx){await audioCtx.close().catch(()=>{});audioCtx=null}stop(s1);stop(s2);stop(sa);s2=null;const q=+$('#q').value,f=+$('#fps').value;
+async function go(){try{msg();if(rec&&rec.state==='recording')rec.stop();if(pc){pc.close();pc=null;$('#bLive').textContent='Go live';$('#bLive').classList.add('on')}if(liveStream){liveStream.getTracks().forEach(t=>t.stop());window.stopStudioCamProgramStream?.();liveStream=null}if(audioCtx){await audioCtx.close().catch(()=>{});audioCtx=null}stop(s1);stop(s2);stop(sa);s2=null;const q=+$('#q').value,f=+$('#fps').value;
 s1=await open($('#c1').value,q,f);v1.srcObject=s1;await v1.play();
 const st=s1.getVideoTracks()[0].getSettings();$('#badge').textContent=`${st.width}×${st.height} · ${Math.round(st.frameRate||0)}fps`;
 if($('#c2').value&&$('#c2').value!==$('#c1').value){try{s2=await open($('#c2').value,720,30);v2.srcObject=s2;await v2.play()}catch(e){msg('Second camera could not open (many phones allow only one at a time).')}}
