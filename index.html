@@ -58,8 +58,11 @@ a.btn{background:var(--a);color:#111;border-radius:24px;padding:12px 20px;font-w
 <div id="p-cam" class="pane" hidden>
 <div class="n">Main camera</div><select id="c1"></select><div class="n">Second camera</div><select id="c2"><option value="">None</option></select>
 <div class="n">Layout</div><select id="lay"><option value="single">Main only</option><option value="pip">Picture in picture</option><option value="split">Side by side</option></select>
+<div class="n">Output aspect ratio</div><select id="ratio"><option value="original">Original camera ratio</option><option value="9:16">9:16 · Reels / Shorts / TikTok</option><option value="16:9">16:9 · YouTube / landscape</option><option value="1:1">1:1 · Square</option><option value="4:5">4:5 · Portrait feed</option></select>
 <div class="n">Resolution</div><select id="q"><option value="720">HD 720p</option><option value="1080" selected>Full HD 1080p</option><option value="2160">4K</option><option value="4320">Maximum the camera offers</option></select>
-<div class="n">Frame rate</div><select id="fps"><option value="30" selected>30 fps</option><option value="60">60 fps</option></select>
+<div class="n">Frame rate</div><select id="fps"><option value="24">24 fps · Cinematic</option><option value="25">25 fps</option><option value="30" selected>30 fps</option><option value="50">50 fps</option><option value="60">60 fps</option></select>
+<div class="n">Video file format</div><select id="videoFormat"><option value="auto">Auto · Best supported</option><option value="mp4">MP4 · H.264 where supported</option><option value="webm">WebM</option></select>
+<div class="n">Photo file format</div><select id="photoFormat"><option value="jpg" selected>JPEG</option><option value="png">PNG</option></select>
 <div id="hw" class="n"></div></div>
 <div id="p-aud" class="pane" hidden><div class="n">Microphone</div><select id="mic"></select>
 <label class="c"><input type="checkbox" id="ns" checked> Noise suppression</label><label class="c"><input type="checkbox" id="ec" checked> Echo cancellation</label><label class="c"><input type="checkbox" id="ag" checked> Auto volume</label><div class="meter"><i id="lvl"></i></div></div>
@@ -70,6 +73,7 @@ a.btn{background:var(--a);color:#111;border-radius:24px;padding:12px 20px;font-w
 <div id="p-lib" class="pane" hidden><div id="lib"></div><p class="n" id="libn">Photos and videos appear here. Tap one to view and save it.</p></div>
 </div></div>
 <div id="vw"></div><input type="file" id="imp" accept="image/*" hidden>
+<script src="./src/export-presets.js"></script>
 <svg width="0" height="0" style="position:absolute"><filter id="fx" color-interpolation-filters="sRGB"><feConvolveMatrix id="kn" order="3" kernelMatrix="0 0 0 0 1 0 0 0 0" preserveAlpha="true"/><feColorMatrix id="cm" type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"/></filter></svg>
 <script>
 const $=s=>document.querySelector(s),cv=$('#cv'),ctx=cv.getContext('2d');
@@ -98,7 +102,7 @@ const nt=$('#night').checked;sm('bright',cl(Math.min((nt?.52:.45)/Math.max(m,.05
 if(hwc&&hwc.exposureCompensation&&hwt){const r=hwc.exposureCompensation,tg=m<.22?r.max*.6:m<.32?r.max*.3:0;if(Math.abs(tg-ecv)>(r.max-r.min)*.08){ecv=tg;hwt.applyConstraints({advanced:[{exposureCompensation:tg}]}).catch(()=>{})}}},400);
 function fx(){const a=S.sharp,w=S.warm*.15;$('#kn').setAttribute('kernelMatrix',`0 ${-a} 0 ${-a} ${1+4*a} ${-a} 0 ${-a} 0`);$('#cm').setAttribute('values',`${1+w} 0 0 0 0 0 1 0 0 0 0 0 ${1-w} 0 0 0 0 0 1 0`)}
 fx();
-const FS=()=>`brightness(${S.bright}) contrast(${S.contrast}) saturate(${S.sat}) url(#fx)`;
+const FS=()=>`brightness(${S.bright}) contrast(${S.contrast}) saturate(${S.sat}) url(#fx) blur(${(S.dn*.9).toFixed(2)}px)`;
 $('#gr').onchange=e=>$('#grid').style.display=e.target.checked?'block':'none';
 document.querySelectorAll('.zb button').forEach(b=>b.onclick=()=>{S.zoom=+b.dataset.z;sliders.zoom.value=S.zoom});
 let pd=0;document.addEventListener('touchmove',e=>{if(e.touches.length==2&&!document.body.classList.contains('so')){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(pd){S.zoom=Math.min(4,Math.max(1,S.zoom*d/pd));sliders.zoom.value=S.zoom}pd=d}},{passive:true});document.addEventListener('touchend',()=>pd=0);
@@ -106,7 +110,7 @@ function put(c,v,x,y,w,h,z){const vw=v.videoWidth,vh=v.videoHeight,r=w/h;let sw=
 function draw(){requestAnimationFrame(draw);
 if(an){an.getByteTimeDomainData(anD);let m=0;for(const x of anD)m=Math.max(m,Math.abs(x-128));$('#lvl').style.width=Math.min(100,m/90*100)+'%'}
 if(!s1||!v1.videoWidth)return;
-const sc=Math.min(1,1920/Math.max(v1.videoWidth,v1.videoHeight)),W=Math.round(v1.videoWidth*sc),H=Math.round(v1.videoHeight*sc);
+const dims=window.StudioExportPresets.outputSize($("#ratio").value,+$("#q").value||1080,v1.videoWidth,v1.videoHeight),W=dims.width,H=dims.height;
 if(cv.width!==W||cv.height!==H){cv.width=lc.width=ac.width=W;cv.height=lc.height=ac.height=H;first=1}
 lx.save();if($('#mi').checked){lx.translate(W,0);lx.scale(-1,1)}
 const L=$('#lay').value,two=s2&&v2.videoWidth;
@@ -153,12 +157,12 @@ $('#lib').innerHTML=lib.map((x,i)=>`<a href="#" data-i="${i}">${x.type==='photo'
 if(type==='photo')$('#bLib').style.backgroundImage=`url(${url})`}
 $('#lib').onclick=e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();const x=lib[a.dataset.i],w=$('#vw');
 w.innerHTML=(x.type==='photo'?`<img src="${x.url}">`:`<video src="${x.url}" controls autoplay playsinline></video>`)+`<div class="row"><a class="btn" href="${x.url}" download="studio-${Date.now()}.${x.ext}">Save</a><button id="vc">Close</button></div>`;w.style.display='flex';$('#vc').onclick=()=>{w.style.display='none';w.innerHTML=''}};
-async function photo(){try{if(!ai&&S.zoom===1&&window.ImageCapture&&s1){const bl=await new ImageCapture(s1.getVideoTracks()[0]).takePhoto(),im=await createImageBitmap(bl),c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d'),nf='filter' in x;if(nf)x.filter=FS();if($('#mi').checked){x.translate(c.width,0);x.scale(-1,1)}x.drawImage(im,0,0);if(!nf){x.setTransform(1,0,0,1,0,0);autoTone(c)}c.toBlob(b=>add('photo',URL.createObjectURL(b),'jpg'),'image/jpeg',.95);return}}catch(e){}
-cv.toBlob(b=>add('photo',URL.createObjectURL(b),'png'),'image/png')}
+async function photo(){try{if(!ai&&S.zoom===1&&$("#ratio").value==="original"&&$("#photoFormat").value==="jpg"&&window.ImageCapture&&s1){const bl=await new ImageCapture(s1.getVideoTracks()[0]).takePhoto(),im=await createImageBitmap(bl),c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d'),nf='filter' in x;if(nf)x.filter=FS();if($('#mi').checked){x.translate(c.width,0);x.scale(-1,1)}x.drawImage(im,0,0);if(!nf){x.setTransform(1,0,0,1,0,0);autoTone(c)}c.toBlob(b=>add('photo',URL.createObjectURL(b),'jpg'),'image/jpeg',.95);return}}catch(e){}
+const type=$('#photoFormat').value==='png'?'image/png':'image/jpeg',ext=type==='image/png'?'png':'jpg';cv.toBlob(b=>add('photo',URL.createObjectURL(b),ext),type,.95)}
 function toggleRec(){if(rec&&rec.state==='recording'){rec.stop();return}
 if(!window.MediaRecorder||!cv.captureStream)return msg('Video recording is not supported by this browser.');
 const st=cv.captureStream(Math.min(60,Math.max(1,+$("#fps").value||30)));recStream=st;sa&&sa.getAudioTracks().forEach(t=>st.addTrack(t));
-const mt=typeof MediaRecorder.isTypeSupported==='function'?(['video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||''):'';
+const supported=m=>typeof MediaRecorder.isTypeSupported==='function'&&MediaRecorder.isTypeSupported(m);let mt=window.StudioExportPresets.chooseMimeType($('#videoFormat').value,supported);if($('#videoFormat').value==='mp4'&&!mt){msg('MP4 is not supported by this browser. Recording as the best supported WebM format.');mt=window.StudioExportPresets.chooseMimeType('auto',supported)}
 rec=new MediaRecorder(st,mt?{mimeType:mt,videoBitsPerSecond:cv.height>1500?25e6:12e6}:{});chunks=[];
 rec.ondataavailable=e=>chunks.push(e.data);
 rec.onstop=()=>{add('video',URL.createObjectURL(new Blob(chunks,{type:rec.mimeType})),rec.mimeType.includes('mp4')?'mp4':'webm');recStream&&recStream.getVideoTracks().forEach(t=>t.stop());recStream=null;$('#shut').classList.remove('rec');clearInterval(tm);$('#rt').textContent=''};
