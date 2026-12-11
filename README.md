@@ -37,6 +37,32 @@ This first version uses direct peer-to-peer WebRTC with public STUN. The camera 
 
 The signalling service is source code only until deployed to a Cloudflare account. It is not deployed by GitHub Pages or by committing this repository.
 
+## Moderated meetings (beta)
+
+The **Meet** control adds small private video meetings alongside the camera studio.
+
+- Host creates a meeting and shares a bearer invitation URL or QR code.
+- Guests request entry; the host admits, rejects or removes them.
+- Participants can publish camera and microphone, mute/unmute locally, and share their screen.
+- Host can end the meeting; rooms expire after three hours.
+- The configured capacity is capped at four people including the host. This is a conservative peer-to-peer mesh limit, not an account-wide or enterprise capacity promise.
+- The meeting host can send the composed participant layout to the existing WHIP relay for onward RTMP/RTMPS distribution when the relay is separately configured.
+- Pasting a WhatsApp/Zoom/other meeting invitation opens that link in its original app or browser. Studio Cam cannot join, capture or rebroadcast another service's private call merely from its invitation URL.
+
+### Meeting transport and security boundary
+
+Meetings use a Cloudflare Durable Object for signalling and direct WebRTC peer-to-peer media. The Worker stores hashes of host and invite bearer tokens; it does not store meeting video. Invite links are shareable credentials: anyone who receives one can request entry until expiry, but the host controls admission. The host token is kept in page memory/session storage and must never be published.
+
+This is a small-room beta, not Zoom-scale infrastructure. Each participant sends media directly to every other participant, which increases upload/download load as the room grows. The service currently uses public STUN only; restrictive mobile networks may require TURN. There is no SFU, managed TURN, AFA ID/SSO, central admin console, cloud recording, meeting transcript, or persistent user directory in this release. Do not advertise unlimited meetings or production-grade reliability until those services are provisioned and tested.
+
+### Deploy meeting signalling
+
+1. Review [SESSION_SERVICE.md](./SESSION_SERVICE.md).
+2. Deploy the Worker after confirming the `MEETINGS` Durable Object binding and the `v2` migration in `wrangler.toml`.
+3. Set `ALLOWED_ORIGIN` and `APP_ORIGIN` to the actual Studio Cam hosting origin and app path.
+4. In Studio Cam → **Meet**, enter the deployed Worker HTTPS URL.
+5. Test two devices on different networks, then gradually test three and four participants. Confirm camera/microphone permissions, admission, rejection, removal, screen sharing, leaving and host shutdown.
+
 ## Multi-platform live relay
 
 See [LIVE_RELAY_KIT.md](./LIVE_RELAY_KIT.md). The relay receives one WHIP stream and can fan it out to authorized RTMP/RTMPS platform destinations. Stream keys belong in the relay server's private environment file, never in the browser or Git repository.
@@ -59,7 +85,8 @@ GitHub Actions runs these checks on pushes to `feature/studio-cam-creator-suite`
 
 - Full CapCut-class editor: timeline, clip splitting/reordering, transitions, multi-track music/voiceover, captions/subtitles and render queue.
 - Cloud accounts, sign-in, saved projects sync and user identity.
-- Large-scale SFU delivery, TURN provisioning and per-viewer moderation/approval.
+- Large-scale SFU delivery and managed TURN provisioning.
+- AFA ID single sign-on, account registration, admin console and per-account usage quotas.
 - End-to-end live relay verification and per-platform delivery health dashboard.
 - Cross-device cloud backup of the local IndexedDB library.
 
