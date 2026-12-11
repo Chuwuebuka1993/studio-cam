@@ -1,6 +1,6 @@
 import { isAllowedOrigin, isRoomId, parseSignalMessage, MAX_VIEWERS, ROOM_TTL_MS } from "./room-protocol.js";
 import { isMeetingId, normalizeMeetingCapacity, normalizeDisplayName, parseMeetingMessage, MEETING_TTL_MS } from "./meeting-protocol.js";
-import { isMediaRoomId, normalizeMediaCapacity, normalizeCameraName, parseMediaSignal, MEDIA_ROOM_TTL_MS, buildMediaInviteUrl } from "./media-room-protocol.js";
+import { isMediaRoomId, normalizeMediaCapacity, normalizeCameraName, parseMediaSignal, MEDIA_ROOM_TTL_MS, buildMediaInviteUrl, isMediaSignalAllowedForRole } from "./media-room-protocol.js";
 
 const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra }
@@ -424,7 +424,7 @@ export class StudioMediaRoom {
   sendRole(role, payload) { for (const socket of this.state.getWebSockets()) if (socket.deserializeAttachment()?.role === role) this.send(socket, payload); }
   async webSocketMessage(socket, raw) {
     const sender = socket.deserializeAttachment(), message = parseMediaSignal(raw);
-    if (!sender || !message) return;
+    if (!sender || !message || !isMediaSignalAllowedForRole(message, sender.role)) return;
     if (message.type === "camera-left" && sender.role === "camera") { await this.removeCamera(sender.cameraId); return; }
     if (message.type === "kick" && sender.role === "controller") {
       const target = this.state.getWebSockets().find(s => s.deserializeAttachment()?.peerId === message.to && s.deserializeAttachment()?.role === "camera");
