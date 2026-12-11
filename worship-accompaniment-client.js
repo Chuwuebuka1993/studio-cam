@@ -118,8 +118,9 @@ async function stop() {
   active = false; clearInterval(timer); clearInterval(pitchTimer);
   timer = pitchTimer = 0;
   inputSource?.disconnect(); inputSource = null; inputStream = null;
-  const closing = audio ? audio.close().catch(() => {}) : Promise.resolve();
-  audio = analyser = destination = pianoBus = monitorBus = null;
+  try { pianoBus?.disconnect(); } catch {}
+  const closing = programMixNodes.length || !audio ? Promise.resolve() : audio.close().catch(() => {});
+  if (!programMixNodes.length) audio = analyser = destination = pianoBus = monitorBus = null;
   $("worshipStart").textContent = "Start accompaniment";
   $("worshipStatus").textContent = "Accompaniment stopped.";
   await closing;
@@ -199,22 +200,24 @@ window.StudioCamWorship = {
     if (!active || !base?.getVideoTracks) return base;
     ensureAudio();
     const mix = audio.createMediaStreamDestination();
-    const baseAudio = base.getAudioTracks();
-    if (baseAudio.length) {
-      const source = audio.createMediaStreamSource(new MediaStream(baseAudio));
-      source.connect(mix);
-      programMixNodes.push(source);
-    }
+    const source = base.getAudioTracks().length
+      ? audio.createMediaStreamSource(new MediaStream(base.getAudioTracks())) : null;
+    source?.connect(mix);
     pianoBus.connect(mix);
-    programMixNodes.push(mix);
+    programMixNodes.push({ source, mix });
     return new MediaStream([...base.getVideoTracks(), ...mix.stream.getAudioTracks()]);
   },
   stopProgramMix() {
-    for (const node of programMixNodes) {
-      try { node.disconnect(); } catch {}
-      try { node.stream?.getTracks().forEach(track => track.stop()); } catch {}
+    for (const item of programMixNodes) {
+      try { item.source?.disconnect(); } catch {}
+      try { item.mix.stream.getTracks().forEach(track => track.stop()); } catch {}
     }
     programMixNodes = [];
+    if (!active && audio) {
+      const closing = audio.close().catch(() => {});
+      audio = analyser = destination = pianoBus = monitorBus = null;
+      closing.catch(() => {});
+    }
   }
 };
 mount();
