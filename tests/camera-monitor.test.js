@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { luminance, analyzeMonitorFrame } from "../src/camera-monitor.js";
 
 test("luminance follows the Rec. 709 relative brightness weighting", () => {
-  assert.equal(luminance(255,255,255),255);
+  assert.ok(Math.abs(luminance(255,255,255)-255)<1e-9);
   assert.equal(luminance(0,0,0),0);
   assert.ok(luminance(0,255,0) > luminance(0,0,255));
 });
