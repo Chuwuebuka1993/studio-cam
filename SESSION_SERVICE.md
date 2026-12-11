@@ -25,6 +25,21 @@ This is the signalling/control plane for private Studio Cam watch sessions. It d
 The configured `ALLOWED_ORIGIN` must match the exact origin hosting Studio Cam. If using a custom domain or a different Pages URL, update it before deployment. `APP_ORIGIN` is the app base URL used to generate viewer links.
 
 
+## Private media camera coverage rooms
+
+Media coverage is a separate controller-managed mode, not a public meeting room. It uses the `MEDIA_ROOMS` Durable Object binding (migration `v3`):
+
+- `POST /api/media-rooms` with `{"consent":true,"capacity":6}` creates a private controller room. Capacity defaults to six and is bounded at twelve camera sources.
+- `POST /api/media-rooms/{roomId}/cameras` with `Authorization: Bearer <controllerToken>` and `{"cameraName":"Stage Left"}` issues one single-camera operator link. Only the controller can issue links.
+- `GET /api/media-rooms/{roomId}/ws?role=controller|camera&token=...&cameraId=...` upgrades to the private signalling socket.
+- `DELETE /api/media-rooms/{roomId}` with the controller bearer token ends the room and revokes all camera links.
+
+Camera links are individual bearer credentials, scoped to one issued camera slot. There is no public join request or waiting room in this mode. Operators can publish only their assigned camera; they cannot admit users, control other cameras, or choose the programme source. The controller sees connected camera previews, can remove a source, and chooses one camera as the current programme feed. The existing WHIP broadcaster can then send that selected feed to the configured relay. The privileged controller link must not be shared with camera operators or the public.
+
+Six camera sources are the recommended default. The implementation permits up to twelve as an administrative ceiling, not a performance guarantee. The controller browser receives every camera feed directly over WebRTC, so CPU, memory, upload/download bandwidth and mobile network quality can become bottlenecks well before twelve. This is a controller-to-camera peer topology, not an SFU. STUN is configured; managed TURN is not. Some mobile carrier NATs may block connectivity. A larger production deployment should use an SFU and TURN before relying on more than a small media team.
+
+The room expires after six hours. Controller disconnection ends the room and revokes its camera links. The service stores only SHA-256 hashes of controller and camera tokens. Camera links should be delivered privately to the assigned operator and treated as secrets.
+
 ## Moderated meetings
 
 The Worker also exposes a separate meeting API backed by the `MEETINGS` Durable Object binding (migration `v2`):
