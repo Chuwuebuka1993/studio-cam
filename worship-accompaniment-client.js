@@ -36,7 +36,7 @@ function ensureAudio() {
     analyser = audio.createAnalyser();
     analyser.fftSize = 2048;
     samples = new Float32Array(analyser.fftSize);
-    pianoBus = audio.createGain(); pianoBus.gain.value = 0.20;
+    pianoBus = audio.createGain(); pianoBus.gain.value = 0.14;
     monitorBus = audio.createGain(); monitorBus.gain.value = 0.10;
     pianoBus.connect(destination);
     pianoBus.connect(monitorBus); monitorBus.connect(audio.destination);
@@ -117,10 +117,9 @@ function startPitchTracking() {
 async function stop() {
   active = false; clearInterval(timer); clearInterval(pitchTimer);
   timer = pitchTimer = 0;
-  inputSource?.disconnect(); inputSource = null; inputStream = null;
-  try { pianoBus?.disconnect(); } catch {}
-  const closing = programMixNodes.length || !audio ? Promise.resolve() : audio.close().catch(() => {});
-  if (!programMixNodes.length) audio = analyser = destination = pianoBus = monitorBus = null;
+  if (pianoBus && audio) pianoBus.gain.setTargetAtTime(0, audio.currentTime, 0.04);
+  // Keep the mic-to-output graph alive so an active recording or live stream does not lose audio.
+  // The AudioContext is released on pagehide; stopping accompaniment only silences the instrument.
   $("worshipStart").textContent = "Start accompaniment";
   $("worshipStatus").textContent = "Accompaniment stopped.";
   await closing;
@@ -131,6 +130,7 @@ async function start() {
     ensureAudio();
     await audio.resume();
     active = true;
+    pianoBus.gain.setTargetAtTime(Number($("worshipVolume").value) / 100, audio.currentTime, 0.08);
     currentStyle = $("worshipStyle").value;
     bpm = Number($("worshipTempo").value) || 72;
     if ($("worshipKey").value !== "auto") {
@@ -213,12 +213,8 @@ window.StudioCamWorship = {
       try { item.mix.stream.getTracks().forEach(track => track.stop()); } catch {}
     }
     programMixNodes = [];
-    if (!active && audio) {
-      const closing = audio.close().catch(() => {});
-      audio = analyser = destination = pianoBus = monitorBus = null;
-      closing.catch(() => {});
-    }
+
   }
 };
 mount();
-window.addEventListener("pagehide", stop);
+window.addEventListener("pagehide", () => { stop(); if (audio) audio.close().catch(() => {}); });
