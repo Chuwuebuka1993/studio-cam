@@ -2,7 +2,6 @@ import { readFileSync, writeFileSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { pathToFileURL } from "node:url";
 
 const htmlUrl = new URL("../index.html", import.meta.url);
 const html = readFileSync(htmlUrl, "utf8");
