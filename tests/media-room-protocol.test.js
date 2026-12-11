@@ -87,3 +87,13 @@ test("media signalling enforces controller and camera role boundaries", () => {
   assert.equal(isMediaSignalAllowedForRole({type:"kick"}, "camera"), false);
   assert.equal(isMediaSignalAllowedForRole({type:"offer"}, "unknown"), false);
 });
+
+
+test("media invite builder rejects an insecure signalling service URL", () => {
+  assert.throws(() => buildMediaInviteUrl("https://example.com", {
+    roomId: "0123456789abcdef01234567",
+    role: "controller",
+    token: "controller-secret-token-123456",
+    serverOrigin: "http://sessions.example.workers.dev"
+  }));
+});
