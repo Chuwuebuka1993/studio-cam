@@ -123,7 +123,8 @@ async function createMeeting(){
   if(!byId("afaMeetConsent").checked){setStatus("Confirm the media-sharing notice first.");return;}
   const button=byId("afaMeetCreate");button.disabled=true;
   try{
-    const service=secureOrigin(byId("afaMeetService").value.trim());\n    try{localStorage.setItem("studiocam.sessionService",service);}catch{}
+    const service=secureOrigin(byId("afaMeetService").value.trim());
+    try{localStorage.setItem("studiocam.sessionService",service);}catch{}
     const hostName=byId("afaMeetName").value.trim().slice(0,40)||"Host";
     const meetingName=byId("afaMeetTopic").value.trim().slice(0,40)||"Studio Cam Meeting";
     const capacity=Number(byId("afaMeetCapacity").value);
@@ -285,7 +286,8 @@ async function leaveMeeting(closeRoom=true){
   try{if(meeting.role==="host"&&closeRoom&&meeting.id&&meeting.token)await fetch(meeting.server+"/api/meetings/"+meeting.id,{method:"DELETE",headers:{authorization:"Bearer "+meeting.token}});}catch{}
   try{send({type:"leave"});meeting.socket?.close();}catch{}
   for(const id of [...meeting.peers.keys()])dropPeer(id);
-  if(meeting.screenStream)meeting.screenStream.getTracks().forEach(t=>t.stop());\n  window.stopStudioCamProgramStream?.();
+  if(meeting.screenStream)meeting.screenStream.getTracks().forEach(t=>t.stop());
+  window.stopStudioCamProgramStream?.();
   if(meeting.role==="guest")meeting.localStream?.getTracks().forEach(t=>t.stop());
   else window.stopStudioCamShare?.();
   meeting.socket=null;meeting.localStream=null;meeting.id="";meeting.token="";meeting.role="";meeting.selfId="";meeting.requests.clear();meeting.closed=false;
@@ -295,7 +297,9 @@ async function leaveMeeting(closeRoom=true){
   setStatus("Meeting closed. You can create another meeting.");
   try{sessionStorage.removeItem("studiocam.meetingHost");}catch{}
 }
-const programAudioTracks=new Set();\nfunction attachProgramAudio(stream){if(!meeting.audioContext||!meeting.audioDestination)return;for(const track of stream.getAudioTracks()){if(programAudioTracks.has(track.id))continue;programAudioTracks.add(track.id);try{const source=meeting.audioContext.createMediaStreamSource(new MediaStream([track]));source.connect(meeting.audioDestination);}catch{}}}\nfunction initProgramOutput(){
+const programAudioTracks=new Set();
+function attachProgramAudio(stream){if(!meeting.audioContext||!meeting.audioDestination)return;for(const track of stream.getAudioTracks()){if(programAudioTracks.has(track.id))continue;programAudioTracks.add(track.id);try{const source=meeting.audioContext.createMediaStreamSource(new MediaStream([track]));source.connect(meeting.audioDestination);}catch{}}}
+function initProgramOutput(){
   if(meeting.programStream)return meeting.programStream;
   const canvas=document.createElement("canvas");canvas.width=1280;canvas.height=720;meeting.programCanvas=canvas;
   const ctx=canvas.getContext("2d");const draw=()=>{
@@ -317,7 +321,8 @@ const programAudioTracks=new Set();\nfunction attachProgramAudio(stream){if(!mee
   }catch{}
   return stream;
 }
-window.getStudioCamProgramStream=()=>meeting.role==="host"?initProgramOutput():null;\nwindow.stopStudioCamProgramStream=()=>{meeting.programStream?.getTracks().forEach(t=>t.stop());meeting.programStream=null;meeting.programCanvas=null;programAudioTracks.clear();if(meeting.audioContext){meeting.audioContext.close().catch(()=>{});meeting.audioContext=null;meeting.audioDestination=null;}};
+window.getStudioCamProgramStream=()=>meeting.role==="host"?initProgramOutput():null;
+window.stopStudioCamProgramStream=()=>{meeting.programStream?.getTracks().forEach(t=>t.stop());meeting.programStream=null;meeting.programCanvas=null;programAudioTracks.clear();if(meeting.audioContext){meeting.audioContext.close().catch(()=>{});meeting.audioContext=null;meeting.audioDestination=null;}};
 function showButton(){
   const b=document.createElement("button");b.id="bMeet";b.textContent="Meet";b.title="Host or join a Studio Cam meeting";
   b.onclick=()=>openPanel();document.querySelector(".rail")?.append(b);
