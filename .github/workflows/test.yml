@@ -18,3 +18,5 @@ jobs:
       - run: node --check meeting-client.js
       - run: node --check media-room-client.js
       - run: node --check session-studio-client.js
+      - run: node --check worship-accompaniment-client.js
+      - run: node --check src/worship-music.js
