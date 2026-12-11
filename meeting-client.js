@@ -278,7 +278,7 @@ async function toggleScreen(){
     const screen=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});meeting.screenStream=screen;
     const track=screen.getVideoTracks()[0];for(const {pc} of meeting.peers.values()){const sender=pc.getSenders().find(s=>s.track?.kind==="video");if(sender)await sender.replaceTrack(track);}
     const localVideo=byId("afaTileLocal")?.querySelector("video");if(localVideo)localVideo.srcObject=screen;
-    track.onended=async()=>{const camera=meeting.stageVideoTrack||meeting.localStream?.getVideoTracks()[0];for(const {pc} of meeting.peers.values()){const sender=pc.getSenders().find(s=>s.track?.kind==="video");if(sender&&camera)await sender.replaceTrack(camera);}if(localVideo)localVideo.srcObject=meeting.localStream;meeting.screenStream=null;};
+    track.onended=async()=>{const camera=meeting.stageVideoTrack||meeting.localStream?.getVideoTracks()[0];for(const {pc} of meeting.peers.values()){const sender=pc.getSenders().find(s=>s.track?.kind==="video");if(sender&&camera)await sender.replaceTrack(camera);}if(localVideo)localVideo.srcObject=meeting.stageVideoTrack?new MediaStream([meeting.stageVideoTrack]):meeting.localStream;meeting.screenStream=null;};
   }catch(e){setStatus("Screen sharing unavailable: "+e.message);}
 }
 async function leaveMeeting(closeRoom=true){
