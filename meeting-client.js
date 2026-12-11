@@ -62,7 +62,7 @@ function mount() {
       <h2 id="afaMeetTitle">Create a meeting</h2><p class="muted">Host a small private meeting, invite people with a link, and approve who enters. This first release supports up to four participants on a peer-to-peer connection.</p>
       <label for="afaMeetName">Your display name</label><input id="afaMeetName" maxlength="40" value="Host" autocomplete="name">
       <label for="afaMeetTopic">Meeting title</label><input id="afaMeetTopic" maxlength="40" value="Studio Cam Meeting">
-      <label for="afaMeetCapacity">Participant limit (including host)</label><select id="afaMeetCapacity"><option value="2">2 participants</option><option value="3">3 participants</option><option value="4" selected>4 participants · maximum</option></select>
+      <label for="afaMeetService">Meeting service URL (deployed HTTPS Worker)</label><input id="afaMeetService" type="url" placeholder="https://studio-cam-sessions.example.workers.dev" autocomplete="url"><label for="afaMeetCapacity">Participant limit (including host)</label><select id="afaMeetCapacity"><option value="2">2 participants</option><option value="3">3 participants</option><option value="4" selected>4 participants · maximum</option></select>
       <label><input type="checkbox" id="afaMeetConsent" style="width:auto"> I understand this meeting shares camera and microphone media with admitted participants.</label>
       <div class="actions"><button id="afaMeetCreate" class="primary">Create meeting</button><button id="afaMeetExternal">Open external meeting link</button></div>
       <label for="afaExternalUrl">Paste a WhatsApp or other meeting invitation link</label><input id="afaExternalUrl" type="url" placeholder="https://call.whatsapp.com/…">
@@ -122,7 +122,7 @@ async function createMeeting(){
   if(!byId("afaMeetConsent").checked){setStatus("Confirm the media-sharing notice first.");return;}
   const button=byId("afaMeetCreate");button.disabled=true;
   try{
-    const service=secureOrigin(prompt("Enter your deployed Studio Cam session Worker URL (HTTPS):","")||"");
+    const service=secureOrigin(byId("afaMeetService").value.trim());
     const hostName=byId("afaMeetName").value.trim().slice(0,40)||"Host";
     const meetingName=byId("afaMeetTopic").value.trim().slice(0,40)||"Studio Cam Meeting";
     const capacity=Number(byId("afaMeetCapacity").value);
@@ -155,7 +155,7 @@ async function joinFromInvite(id,token,server){
   byId("afaGuestJoin").onclick=async()=>{
     if(!byId("afaGuestConsent").checked){setStatus("Confirm media sharing before joining.");return;}
     try{
-      meeting.localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}});
+      meeting.localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}}});
       meeting.role="guest";meeting.id=id;meeting.token=token;meeting.server=secureOrigin(server);meeting.hostName=byId("afaGuestName").value.trim().slice(0,40)||"Guest";
       byId("afaMeetWelcome").classList.add("hidden");byId("afaMeetRoom").classList.remove("hidden");byId("afaMeetControls").classList.remove("hidden");byId("afaMeetInviteBox").classList.add("hidden");
       byId("afaMeetDetails").textContent="Joining as "+meeting.hostName+" · Waiting for host approval";renderLocalTile();
@@ -212,7 +212,7 @@ function renderLocalTile(){
 function addRemoteTile(peerId,name,stream){
   let tile=byId("afaTile_"+peerId);
   if(!tile){tile=document.createElement("div");tile.className="tile";tile.id="afaTile_"+peerId;const video=document.createElement("video");video.autoplay=true;video.playsInline=true;const label=document.createElement("span");label.className="name";label.textContent=name||"Participant";tile.append(video,label);byId("afaMeetTiles").append(tile);}
-  const video=tile.querySelector("video");if(video.srcObject!==stream)video.srcObject=stream;
+  const video=tile.querySelector("video");if(video.srcObject!==stream){video.srcObject=stream;video.play().catch(()=>setStatus("Tap a participant video to enable audio."));}video.onclick=()=>{video.muted=!video.muted;};
 }
 function renderPeople(){
   const root=byId("afaMeetPeople"),items=[{id:meeting.selfId,name:meeting.hostName+" (you)"} ,...[...meeting.peers].map(([id,p])=>({id,name:p.name}))];
@@ -299,7 +299,7 @@ function initProgramOutput(){
   const canvas=document.createElement("canvas");canvas.width=1280;canvas.height=720;meeting.programCanvas=canvas;
   const ctx=canvas.getContext("2d");const draw=()=>{
     if(!meeting.programCanvas)return;
-    const w=canvas.width,h=canvas.height,tiles=[{video:byId("afaTileLocal")?.querySelector("video")},...[...meeting.peers.keys()].map(id=>({video:byId("afaTile_"+id)?.querySelector("video")}))].filter(x=>x.video?.readyState>=2);
+    const w=canvas.width,h=canvas.height,tiles=[{video:byId("afaTileLocal")?.querySelector("video")},...[...meeting.peers.keys()].map(id=>({video:byId("afaTile_"+id)?.querySelector("video"),name:meeting.peers.get(id)?.name}))].filter(x=>x.video?.readyState>=2);
     ctx.fillStyle="#101722";ctx.fillRect(0,0,w,h);
     const cols=tiles.length<=1?1:2,rows=Math.ceil(tiles.length/cols),tw=w/cols,th=h/rows;
     tiles.forEach((item,i)=>{const x=(i%cols)*tw,y=Math.floor(i/cols)*th,v=item.video,scale=Math.max(tw/v.videoWidth,th/v.videoHeight),dw=v.videoWidth*scale,dh=v.videoHeight*scale;ctx.save();ctx.beginPath();ctx.rect(x,y,tw,th);ctx.clip();ctx.drawImage(v,x+(tw-dw)/2,y+(th-dh)/2,dw,dh);ctx.fillStyle="#07111dcc";ctx.fillRect(x+12,y+th-36,Math.min(tw-24,190),24);ctx.fillStyle="#fff";ctx.font="16px system-ui";ctx.fillText(i===0?meeting.hostName:(tiles[i].name||"Guest"),x+20,y+th-19);ctx.restore();});
