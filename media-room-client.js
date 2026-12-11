@@ -127,6 +127,8 @@ async function acceptMediaCamera(info){
  pc.ontrack=e=>{const tracks=e.streams[0]?.getTracks()||[e.track];for(const t of tracks)if(!stream.getTracks().some(x=>x.id===t.id))stream.addTrack(t);renderMediaCameras();};
  pc.onicecandidate=e=>{if(e.candidate)mediaSend({type:"ice",to:info.peerId,candidate:e.candidate});};
  pc.onconnectionstatechange=()=>{if(["failed","closed"].includes(pc.connectionState)){dropMediaCamera(info.cameraId);renderMediaRoster();}};
+ pc.addTransceiver("video",{direction:"recvonly"});pc.addTransceiver("audio",{direction:"recvonly"});
+ try{await pc.setLocalDescription(await pc.createOffer());mediaSend({type:"offer",to:info.peerId,sdp:pc.localDescription.sdp});}catch(e){showMediaStatus("Could not request camera feed: "+e.message);}
  renderMediaRoster();
 }
 async function mediaAnswer(m){
@@ -198,11 +200,10 @@ async function joinMediaCamera(roomId,token,cameraId,server){
     media.localStream.getTracks().forEach(t=>pc.addTrack(t,media.localStream));
     pc.onicecandidate=e=>{if(e.candidate)mediaSend({type:"ice",to:media.controllerPeerId,candidate:e.candidate});};
     pc.onconnectionstatechange=()=>{status.textContent="Camera link: "+pc.connectionState;};
-    pc.onnegotiationneeded=async()=>{if(pc.signalingState!=="stable")return;try{await pc.setLocalDescription(await pc.createOffer());mediaSend({type:"offer",to:media.controllerPeerId,sdp:pc.localDescription.sdp});}catch{}};
+
    };
    media.socket.onmessage=async e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
-    if(m.type==="camera-joined"){media.controllerPeerId=m.peerId;status.textContent="Controller found. Negotiating camera feed…";if(media.peer?.signalingState==="stable"){await media.peer.setLocalDescription(await media.peer.createOffer());mediaSend({type:"offer",to:m.peerId,sdp:media.peer.localDescription.sdp});}}
-    if(m.type==="answer"&&media.peer){try{await media.peer.setRemoteDescription({type:"answer",sdp:m.sdp});}catch{}}
+    if(m.type==="offer"&&media.peer){media.controllerPeerId=m.from;try{await media.peer.setRemoteDescription({type:"offer",sdp:m.sdp});const answer=await media.peer.createAnswer();await media.peer.setLocalDescription(answer);mediaSend({type:"answer",to:m.from,sdp:media.peer.localDescription.sdp});status.textContent="Camera feed connected to the controller.";}catch(err){status.textContent="Could not answer controller: "+err.message;}}
     if(m.type==="ice"&&media.peer){try{await media.peer.addIceCandidate(m.candidate);}catch{}}
     if(m.type==="kick"||m.type==="session-ended"){status.textContent="The media controller removed or ended this camera slot.";media.localStream?.getTracks().forEach(t=>t.stop());media.peer?.close();media.socket.close();}
    };
