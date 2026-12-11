@@ -442,6 +442,10 @@ export class StudioMediaRoom {
   }
   async webSocketClose(socket) {
     const info = socket.deserializeAttachment();
+    if (info?.role === "controller") {
+      await this.endRoom("controller-disconnected");
+      return;
+    }
     if (info?.role === "camera") {
       this.sendRole("controller", { type: "camera-left", cameraId: info.cameraId, peerId: info.peerId });
       await this.removeCamera(info.cameraId, false);
