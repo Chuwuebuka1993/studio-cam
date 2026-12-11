@@ -58,3 +58,10 @@ export function buildMediaInviteUrl(appOrigin, { roomId, role, token, cameraId, 
   url.hash = fragment.toString();
   return url.toString();
 }
+
+
+export function isMediaSignalAllowedForRole(message, role) {
+  if (!message || !["controller", "camera"].includes(role)) return false;
+  if (role === "controller") return ["kick", "offer", "ice"].includes(message.type);
+  return ["answer", "ice", "camera-left"].includes(message.type);
+}
