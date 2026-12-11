@@ -41,7 +41,7 @@ test("meeting signalling rejects oversized, unknown and malformed messages", () 
   assert.equal(parseMeetingMessage("x".repeat(300_000)), null);
   assert.equal(parseMeetingMessage(JSON.stringify({ type: "admin-root" })), null);
   assert.equal(parseMeetingMessage(JSON.stringify({ type: "offer", to: "p" })), null);
-  assert.equal(parseMeetingMessage(JSON.stringify({ type: "kick", to: "p" })), null);
+  assert.equal(parseMeetingMessage(JSON.stringify({ type: "kick" })), null);
 });
 
 test("meeting lifetime is finite and not the six-hour camera-share lifetime", () => {
