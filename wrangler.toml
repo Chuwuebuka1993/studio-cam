@@ -1,0 +1,32 @@
+name = "studio-cam-sessions"
+main = "src/worker.js"
+compatibility_date = "2026-12-11"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGIN = "https://chuwuebuka1993.github.io"
+APP_ORIGIN = "https://chuwuebuka1993.github.io/studio-cam"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "StudioRoom"
+
+[[durable_objects.bindings]]
+name = "MEETINGS"
+class_name = "StudioMeeting"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["StudioRoom"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["StudioMeeting"]
+
+[[durable_objects.bindings]]
+name = "MEDIA_ROOMS"
+class_name = "StudioMediaRoom"
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["StudioMediaRoom"]
