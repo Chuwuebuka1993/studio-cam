@@ -1,4 +1,5 @@
 import { buildProgression, estimateTonalCenter, frequencyToMidi, MUSICAL_KEYS } from "./src/worship-music.js";
+import { refreshMeetingAudioAfterAccompanimentStop } from "./src/worship-lifecycle.js";
 
 const $ = id => document.getElementById(id);
 let audio, inputSource, inputStream, analyser, samples, destination, pianoBus, monitorBus, programMixNodes = [];
@@ -130,8 +131,11 @@ async function stop() {
   // The AudioContext is released on pagehide; stopping accompaniment only silences the instrument.
   $("worshipStart").textContent = "Start accompaniment";
   $("worshipStatus").textContent = "Accompaniment stopped.";
-  await closing;
-  await window.StudioCamMeeting?.refreshAudioTrack?.();
+  try {
+    await refreshMeetingAudioAfterAccompanimentStop(window.StudioCamMeeting);
+  } catch (error) {
+    $("worshipStatus").textContent = "Accompaniment stopped. Meeting audio refresh failed: " + error.message;
+  }
 }
 async function start() {
   try {
