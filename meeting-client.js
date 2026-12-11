@@ -3,7 +3,7 @@ const meeting = {
   role: "", id: "", token: "", server: "", socket: null, selfId: "",
   localStream: null, peers: new Map(), requests: new Map(), capacity: 4,
   hostName: "Host", meetingName: "Studio Cam Meeting", closed: false,
-  programCanvas: null, programStream: null, audioContext: null, audioDestination: null
+  programCanvas: null, programStream: null, audioContext: null, audioDestination: null, stageVideoTrack: null
 };
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const secureOrigin = value => {
@@ -227,7 +227,7 @@ async function ensurePeer(peerId,name){
   const pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
   const stream=new MediaStream();
   const entry={pc,stream,name:name||"Participant",pendingIce:[]};meeting.peers.set(peerId,entry);
-  meeting.localStream.getTracks().forEach(track=>pc.addTrack(track,meeting.localStream));
+  meeting.localStream.getTracks().forEach(track=>{ if(track.kind==="video" && meeting.stageVideoTrack) pc.addTrack(meeting.stageVideoTrack,new MediaStream([meeting.stageVideoTrack])); else pc.addTrack(track,meeting.localStream); });
   pc.ontrack=e=>{if(e.streams[0]){e.streams[0].getTracks().forEach(t=>{if(!stream.getTracks().some(x=>x.id===t.id))stream.addTrack(t);});}else stream.addTrack(e.track);if(e.track.kind==="audio")attachProgramAudio(new MediaStream([e.track]));addRemoteTile(peerId,entry.name,stream);};
   pc.onicecandidate=e=>{if(e.candidate)send({type:"ice",to:peerId,candidate:e.candidate});};
   pc.onconnectionstatechange=()=>{if(["failed","closed"].includes(pc.connectionState)){dropPeer(peerId);renderPeople();}};
@@ -278,7 +278,7 @@ async function toggleScreen(){
     const screen=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});meeting.screenStream=screen;
     const track=screen.getVideoTracks()[0];for(const {pc} of meeting.peers.values()){const sender=pc.getSenders().find(s=>s.track?.kind==="video");if(sender)await sender.replaceTrack(track);}
     const localVideo=byId("afaTileLocal")?.querySelector("video");if(localVideo)localVideo.srcObject=screen;
-    track.onended=async()=>{const camera=meeting.localStream?.getVideoTracks()[0];for(const {pc} of meeting.peers.values()){const sender=pc.getSenders().find(s=>s.track?.kind==="video");if(sender&&camera)await sender.replaceTrack(camera);}if(localVideo)localVideo.srcObject=meeting.localStream;meeting.screenStream=null;};
+    track.onended=async()=>{const camera=meeting.stageVideoTrack||meeting.localStream?.getVideoTracks()[0];for(const {pc} of meeting.peers.values()){const sender=pc.getSenders().find(s=>s.track?.kind==="video");if(sender&&camera)await sender.replaceTrack(camera);}if(localVideo)localVideo.srcObject=meeting.localStream;meeting.screenStream=null;};
   }catch(e){setStatus("Screen sharing unavailable: "+e.message);}
 }
 async function leaveMeeting(closeRoom=true){
@@ -323,6 +323,24 @@ function initProgramOutput(){
 }
 window.getStudioCamProgramStream=()=>meeting.role==="host"?initProgramOutput():null;
 window.stopStudioCamProgramStream=()=>{meeting.programStream?.getTracks().forEach(t=>t.stop());meeting.programStream=null;meeting.programCanvas=null;programAudioTracks.clear();if(meeting.audioContext){meeting.audioContext.close().catch(()=>{});meeting.audioContext=null;meeting.audioDestination=null;}};
+async function setLiveCameraStream(stream){
+  if(meeting.role!=="host"||!meeting.socket||meeting.closed)throw new Error("Only an active meeting host can select a production feed.");
+  const next=stream?.getVideoTracks?.().find(t=>t.readyState==="live")||null;
+  if(stream&&!next)throw new Error("The selected production feed has no live video track.");
+  const previous=meeting.stageVideoTrack;
+  for(const {pc} of meeting.peers.values()){
+    const sender=pc.getSenders().find(s=>s.track?.kind==="video");
+    if(sender)await sender.replaceTrack(next||meeting.localStream?.getVideoTracks()[0]||null);
+  }
+  meeting.stageVideoTrack=next;
+  const localVideo=byId("afaTileLocal")?.querySelector("video");
+  if(localVideo)localVideo.srcObject=next?stream:meeting.localStream;
+  return {active:!!next,previousTrackId:previous?.id||null};
+}
+window.StudioCamMeeting={
+  get role(){return meeting.role;},
+  setLiveCameraStream
+};
 function showButton(){
   const b=document.createElement("button");b.id="bMeet";b.textContent="Meet";b.title="Host or join a Studio Cam meeting";
   b.onclick=()=>openPanel();document.querySelector(".rail")?.append(b);
