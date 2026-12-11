@@ -46,7 +46,7 @@ export function buildMediaInviteUrl(appOrigin, { roomId, role, token, cameraId, 
   if (typeof token !== "string" || token.length < 20) throw new TypeError("Invalid media invite token");
   const url = new URL(appOrigin);
   if (url.protocol !== "https:") throw new TypeError("Media app URL must use HTTPS");
-  url.pathname = url.pathname.replace(/\\/?$/, "/");
+  url.pathname = url.pathname.endsWith("/") ? url.pathname : url.pathname + "/";
   url.searchParams.set(role === "controller" ? "mediaControl" : "mediaCamera", roomId);
   if (role === "camera") {
     if (typeof cameraId !== "string" || !/^[a-f0-9]{16}$/.test(cameraId)) throw new TypeError("Invalid camera ID");
