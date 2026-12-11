@@ -113,7 +113,7 @@ const L=$('#lay').value,two=s2&&v2.videoWidth;
 if(L==='split'&&two){put(lx,v1,0,0,W/2,H,S.zoom);put(lx,v2,W/2,0,W/2,H,S.zoom)}
 else{put(lx,v1,0,0,W,H,S.zoom);if(L==='pip'&&two){const w=W*.3,h=H*.2;put(lx,v2,W-w-16,H-h-170,w,h,1)}}
 lx.restore();
-ax.globalAlpha=first?1:1-S.dn;first=0;ax.drawImage(lc,0,0);ax.globalAlpha=1;
+ax.clearRect(0,0,W,H);ax.globalAlpha=1;ax.drawImage(lc,0,0);first=0;
 const nat='filter' in ctx;if(nat)ctx.filter=FS();else cv.style.filter=FS();
 ctx.drawImage(aiPass(W,H),0,0);if(nat)ctx.filter='none';
 if(S.vig>0){const g=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.4,W/2,H/2,Math.max(W,H)*.7);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,`rgba(0,0,0,${S.vig*1.4})`);ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
@@ -157,7 +157,7 @@ async function photo(){try{if(!ai&&S.zoom===1&&window.ImageCapture&&s1){const bl
 cv.toBlob(b=>add('photo',URL.createObjectURL(b),'png'),'image/png')}
 function toggleRec(){if(rec&&rec.state==='recording'){rec.stop();return}
 if(!window.MediaRecorder||!cv.captureStream)return msg('Video recording is not supported by this browser.');
-const st=cv.captureStream(30);recStream=st;sa&&sa.getAudioTracks().forEach(t=>st.addTrack(t));
+const st=cv.captureStream(Math.min(60,Math.max(1,+$("#fps").value||30)));recStream=st;sa&&sa.getAudioTracks().forEach(t=>st.addTrack(t));
 const mt=typeof MediaRecorder.isTypeSupported==='function'?(['video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||''):'';
 rec=new MediaRecorder(st,mt?{mimeType:mt,videoBitsPerSecond:cv.height>1500?25e6:12e6}:{});chunks=[];
 rec.ondataavailable=e=>chunks.push(e.data);
@@ -221,7 +221,7 @@ let sessionOutputStream;window.getStudioCamStream=()=>{if(!sessionOutputStream)s
 $('#bLive').onclick=async()=>{const b=$('#bLive'),n=$('#liveN');if(pc){pc.close();pc=null;liveStream&&liveStream.getVideoTracks().forEach(t=>t.stop());liveStream=null;b.textContent='Go live';b.classList.add('on');n.textContent='Stream stopped.';return}
 if(!s1){n.textContent='Start the camera first.';return}const u=$('#whip').value.trim();if(!/^https:\/\//.test(u)){n.textContent='Enter your relay server link. It must start with https://';return}
 try{localStorage.setItem(WK,u)}catch(e){}
-try{n.textContent='Connecting...';liveStream=cv.captureStream(30);const st=liveStream;sa&&sa.getAudioTracks().forEach(t=>st.addTrack(t));
+try{n.textContent='Connecting...';liveStream=cv.captureStream(Math.min(60,Math.max(1,+$("#fps").value||30)));const st=liveStream;sa&&sa.getAudioTracks().forEach(t=>st.addTrack(t));
 pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});st.getTracks().forEach(t=>pc.addTrack(t,st));
 await pc.setLocalDescription(await pc.createOffer());
 await new Promise(r=>{if(pc.iceGatheringState==='complete')return r();pc.onicegatheringstatechange=()=>pc.iceGatheringState==='complete'&&r();setTimeout(r,3000)});
