@@ -2,7 +2,13 @@
 
 A browser-based creator camera studio. The interface is designed for Android Chrome and desktop browsers, with a lightweight capture path and optional AI effects.
 
-### Two separate live modes
+### Universal Session Studio and separate production modes
+
+- **Session Studio** is the universal meeting experience for meetings, learning and training, live programmes, presentations, elections and assemblies, and incident coordination. It supports people, presentation, screen-share, tools and authorised live-camera stage modes.
+- Hosts can prepare local PDF and image previews. Opening a file does not automatically share it. PowerPoint and Word files are prepared for presentation through explicit screen sharing.
+- A meeting host can select the currently active programme camera from Media Control when the controller has an active selected camera. The bridge publishes only the selected video track into the meeting; it does not expose the private camera-room credentials or controller functions. Guests cannot select production feeds.
+
+### Separate live production modes
 
 - **Media Control** is a private coverage room for church, event and field media teams. The controller issues one camera link per assigned operator, monitors the connected sources, removes a source when needed, and selects the current programme camera. Six sources are recommended by default; the controller can configure up to twelve, subject to browser and network limits. Camera operators cannot admit other users or switch the programme feed.
 - **Meet** is the invitation-link meeting room for classes, camps, elections and incident coordination. Guests request entry and the host moderates the room. It remains a separate participant meeting, not a private camera-team control room.
@@ -47,7 +53,7 @@ The signalling service is source code only until deployed to a Cloudflare accoun
 
 ## Moderated meetings (beta)
 
-The **Meet** control adds small private video meetings alongside the camera studio.
+The **Meet** control opens Session Studio for small private video meetings alongside the camera studio.
 
 - Host creates a meeting and shares a bearer invitation URL or QR code.
 - Guests request entry; the host admits, rejects or removes them.
