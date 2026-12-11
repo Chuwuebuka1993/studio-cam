@@ -1,5 +1,5 @@
 import { isAllowedOrigin, isRoomId, parseSignalMessage, MAX_VIEWERS, ROOM_TTL_MS } from "./room-protocol.js";
-import { isMeetingId, normalizeMeetingCapacity, normalizeDisplayName, parseMeetingMessage, MEETING_TTL_MS } from "./meeting-protocol.js";
+import { isMeetingId, normalizeMeetingCapacity, normalizeDisplayName, parseMeetingMessage, MEETING_TTL_MS, buildMeetingInviteUrl } from "./meeting-protocol.js";
 import { isMediaRoomId, normalizeMediaCapacity, normalizeCameraName, parseMediaSignal, MEDIA_ROOM_TTL_MS, buildMediaInviteUrl, isMediaSignalAllowedForRole } from "./media-room-protocol.js";
 
 const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), {
@@ -71,7 +71,7 @@ export default {
       if (!created.ok) return json({ error: "meeting_creation_failed" }, 503, cors(origin));
       const appOrigin = (env.APP_ORIGIN || "https://chuwuebuka1993.github.io/studio-cam").replace(/\/$/, "");
       return json({ meetingId, hostToken, inviteToken, capacity, expiresAt,
-        meetingUrl: appOrigin + "/?meeting=" + meetingId + "&invite=" + inviteToken + "&server=" + encodeURIComponent(url.origin)
+        meetingUrl: buildMeetingInviteUrl(appOrigin, { meetingId, inviteToken, serverOrigin: url.origin })
       }, 201, cors(origin));
     }
     if (url.pathname === "/api/media-rooms" && request.method === "POST") {
