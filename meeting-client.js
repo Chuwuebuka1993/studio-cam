@@ -317,7 +317,7 @@ const programAudioTracks=new Set();\nfunction attachProgramAudio(stream){if(!mee
   }catch{}
   return stream;
 }
-window.getStudioCamProgramStream=()=>meeting.role==="host"?initProgramOutput():null;\nwindow.stopStudioCamProgramStream=()=>{meeting.programStream?.getTracks().forEach(t=>t.stop());meeting.programStream=null;meeting.programCanvas=null;meeting.programAudioTracks?.clear?.();if(meeting.audioContext){meeting.audioContext.close().catch(()=>{});meeting.audioContext=null;meeting.audioDestination=null;}};
+window.getStudioCamProgramStream=()=>meeting.role==="host"?initProgramOutput():null;\nwindow.stopStudioCamProgramStream=()=>{meeting.programStream?.getTracks().forEach(t=>t.stop());meeting.programStream=null;meeting.programCanvas=null;programAudioTracks.clear();if(meeting.audioContext){meeting.audioContext.close().catch(()=>{});meeting.audioContext=null;meeting.audioDestination=null;}};
 function showButton(){
   const b=document.createElement("button");b.id="bMeet";b.textContent="Meet";b.title="Host or join a Studio Cam meeting";
   b.onclick=()=>openPanel();document.querySelector(".rail")?.append(b);
