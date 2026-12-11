@@ -17,3 +17,4 @@ jobs:
       - run: node --check session-client.js
       - run: node --check meeting-client.js
       - run: node --check media-room-client.js
+      - run: node --check session-studio-client.js
