@@ -184,7 +184,7 @@ function mount() {
       <strong id="worshipChord" class="n">Ready</strong>
     </div>
     <p class="n" id="worshipDetected">Auto key detection waits for a sustained vocal melody.</p>
-    <p class="n" id="worshipStatus">Off by default. It joins recording, live output and meetings when enabled.</p>
+    <p class="n" id="worshipStatus">Off by default. Start before camera recording or Go Live; meeting audio can switch during a session.</p>
   `;
   $("p-aud").append(panel);
   $("worshipStart").addEventListener("click", () => active ? stop() : start());
