@@ -1,0 +1,40 @@
+export const MEDIA_ROOM_ID_RE = /^[a-f0-9]{24}$/;
+export const DEFAULT_MEDIA_CAMERAS = 6;
+export const MAX_MEDIA_CAMERAS = 12;
+export const MEDIA_ROOM_TTL_MS = 6 * 60 * 60 * 1000;
+
+export function isMediaRoomId(value) {
+  return typeof value === "string" && MEDIA_ROOM_ID_RE.test(value);
+}
+
+export function normalizeMediaCapacity(value) {
+  if (value === undefined || value === null || value === "") return DEFAULT_MEDIA_CAMERAS;
+  const requested = Number(value);
+  if (!Number.isFinite(requested)) return DEFAULT_MEDIA_CAMERAS;
+  return Math.max(1, Math.min(MAX_MEDIA_CAMERAS, Math.floor(requested)));
+}
+
+export function normalizeCameraName(value) {
+  if (typeof value !== "string") return null;
+  const clean = value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40);
+  return clean || null;
+}
+
+export function parseMediaSignal(raw) {
+  if (typeof raw !== "string" || raw.length > 256_000) return null;
+  try {
+    const message = JSON.parse(raw);
+    if (!message || typeof message !== "object" || typeof message.type !== "string") return null;
+    const allowed = new Set(["camera-ready", "offer", "answer", "ice", "camera-left", "kick"]);
+    if (!allowed.has(message.type)) return null;
+    if (["offer", "answer", "ice", "kick"].includes(message.type) &&
+        (typeof message.to !== "string" || message.to.length > 80)) return null;
+    if (["offer", "answer"].includes(message.type) &&
+        (typeof message.sdp !== "string" || message.sdp.length > 200_000)) return null;
+    if (message.type === "ice" &&
+        (!message.candidate || typeof message.candidate !== "object")) return null;
+    return message;
+  } catch {
+    return null;
+  }
+}
