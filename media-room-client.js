@@ -2,7 +2,7 @@ const mediaUI = id => document.getElementById(id);
 const media = {
   role:"", roomId:"", token:"", server:"", socket:null, capacity:6, cameras:new Map(),
   selectedId:"", localStream:null, peer:null, controllerPeerId:"", outputCanvas:null,
-  outputStream:null, frameHandle:0, audioTrack:null, closed:false
+  outputStream:null, frameHandle:0, audioTrack:null, pendingIce:[], closed:false
 };
 const mediaEscape = value => String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const mediaBase = value => { const u=new URL(value); if(u.protocol!=="https:")throw new Error("Media room service must use HTTPS."); return u.origin; };
@@ -122,7 +122,7 @@ function connectMediaController(){
 async function acceptMediaCamera(info){
  if(media.cameras.has(info.cameraId))return;
  const pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
- const stream=new MediaStream(),entry={...info,pc,stream,video:null};
+ const stream=new MediaStream(),entry={...info,pc,stream,video:null,pendingIce:[]};
  media.cameras.set(info.cameraId,entry);
  pc.ontrack=e=>{const tracks=e.streams[0]?.getTracks()||[e.track];for(const t of tracks)if(!stream.getTracks().some(x=>x.id===t.id))stream.addTrack(t);renderMediaCameras();};
  pc.onicecandidate=e=>{if(e.candidate)mediaSend({type:"ice",to:info.peerId,candidate:e.candidate});};
@@ -133,11 +133,11 @@ async function acceptMediaCamera(info){
 }
 async function mediaAnswer(m){
  const entry=[...media.cameras.values()].find(x=>x.peerId===m.from);if(!entry)return;
- try{await entry.pc.setRemoteDescription({type:"answer",sdp:m.sdp});}catch(e){showMediaStatus("Camera connection negotiation failed: "+e.message);}
+ try{await entry.pc.setRemoteDescription({type:"answer",sdp:m.sdp});for(const ice of entry.pendingIce.splice(0))await entry.pc.addIceCandidate(ice);}catch(e){showMediaStatus("Camera connection negotiation failed: "+e.message);}
 }
 async function mediaIce(m){
  const entry=[...media.cameras.values()].find(x=>x.peerId===m.from);if(!entry||!m.candidate)return;
- try{await entry.pc.addIceCandidate(m.candidate);}catch{}
+ if(!entry.pc.remoteDescription){entry.pendingIce.push(m.candidate);return;}try{await entry.pc.addIceCandidate(m.candidate);}catch{}
 }
 function renderMediaCameras(){
  const root=mediaUI("afaMediaCameras");if(!root)return;
@@ -203,8 +203,8 @@ async function joinMediaCamera(roomId,token,cameraId,server){
 
    };
    media.socket.onmessage=async e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
-    if(m.type==="offer"&&media.peer){media.controllerPeerId=m.from;try{await media.peer.setRemoteDescription({type:"offer",sdp:m.sdp});const answer=await media.peer.createAnswer();await media.peer.setLocalDescription(answer);mediaSend({type:"answer",to:m.from,sdp:media.peer.localDescription.sdp});status.textContent="Camera feed connected to the controller.";}catch(err){status.textContent="Could not answer controller: "+err.message;}}
-    if(m.type==="ice"&&media.peer){try{await media.peer.addIceCandidate(m.candidate);}catch{}}
+    if(m.type==="offer"&&media.peer){media.controllerPeerId=m.from;try{await media.peer.setRemoteDescription({type:"offer",sdp:m.sdp});for(const ice of media.pendingIce.splice(0))await media.peer.addIceCandidate(ice);const answer=await media.peer.createAnswer();await media.peer.setLocalDescription(answer);mediaSend({type:"answer",to:m.from,sdp:media.peer.localDescription.sdp});status.textContent="Camera feed connected to the controller.";}catch(err){status.textContent="Could not answer controller: "+err.message;}}
+    if(m.type==="ice"&&media.peer){if(!media.peer.remoteDescription){media.pendingIce.push(m.candidate);}else{try{await media.peer.addIceCandidate(m.candidate);}catch{}}}
     if(m.type==="kick"||m.type==="session-ended"){status.textContent="The media controller removed or ended this camera slot.";media.localStream?.getTracks().forEach(t=>t.stop());media.peer?.close();media.socket.close();}
    };
    media.socket.onerror=()=>status.textContent="Camera connection failed. Check signal service and network.";
