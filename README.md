@@ -95,6 +95,10 @@ node --check session-client.js
 
 GitHub Actions runs these checks on pushes to `feature/studio-cam-creator-suite` and pull requests to `main`.
 
+## Worship accompaniment (early feature)
+
+The Audio panel includes an optional locally generated piano-like accompaniment. It offers Nigerian Gospel Worship, Praise and Spoken Word arrangements, manual key selection or a best-effort vocal key estimate, tempo and level controls. It can be mixed into local camera recording, normal live contribution and meeting audio. The current instrument is synthesized, not a sampled grand piano; key estimation is not full chord recognition or automatic transcription. The final Media Control programme mix and real-device audio quality still require verification. Use headphones to reduce microphone feedback.
+
 ## Not yet implemented
 
 - Full CapCut-class editor: timeline, clip splitting/reordering, transitions, multi-track music/voiceover, captions/subtitles and render queue.
