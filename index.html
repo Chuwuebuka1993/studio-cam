@@ -217,7 +217,8 @@ else{let g;if(bg==='studio'){g=ox.createLinearGradient(0,0,0,H);g.addColorStop(0
 ox.drawImage(pl,0,0)}else{ox.clearRect(0,0,W,H);ox.drawImage(bs,0,0)}
 if(fxn!=='None'&&lms)drawFx(ox,W,H,fxn);return oc}
 
-let sessionOutputStream;window.getStudioCamStream=()=>{if(!sessionOutputStream)sessionOutputStream=cv.captureStream(30);if(sa){const liveIds=new Set(sessionOutputStream.getAudioTracks().filter(t=>t.readyState==="live").map(t=>t.id));sa.getAudioTracks().forEach(t=>{if(!liveIds.has(t.id))sessionOutputStream.addTrack(t)})}return sessionOutputStream};window.stopStudioCamShare=()=>{if(sessionOutputStream){sessionOutputStream.getTracks().forEach(t=>t.stop());sessionOutputStream=null}};\nlet pc;const WK='studiocam.whip';try{$('#whip').value=localStorage.getItem(WK)||''}catch(e){}
+let sessionOutputStream;window.getStudioCamStream=()=>{if(!sessionOutputStream)sessionOutputStream=cv.captureStream(30);if(sa){const liveIds=new Set(sessionOutputStream.getAudioTracks().filter(t=>t.readyState==="live").map(t=>t.id));sa.getAudioTracks().forEach(t=>{if(!liveIds.has(t.id))sessionOutputStream.addTrack(t)})}return sessionOutputStream};window.stopStudioCamShare=()=>{if(sessionOutputStream){sessionOutputStream.getTracks().forEach(t=>t.stop());sessionOutputStream=null}};
+let pc;const WK='studiocam.whip';try{$('#whip').value=localStorage.getItem(WK)||''}catch(e){}
 $('#bLive').onclick=async()=>{const b=$('#bLive'),n=$('#liveN');if(pc){pc.close();pc=null;liveStream&&liveStream.getVideoTracks().forEach(t=>t.stop());liveStream=null;b.textContent='Go live';b.classList.add('on');n.textContent='Stream stopped.';return}
 if(!s1){n.textContent='Start the camera first.';return}const u=$('#whip').value.trim();if(!/^https:\/\//.test(u)){n.textContent='Enter your relay server link. It must start with https://';return}
 try{localStorage.setItem(WK,u)}catch(e){}
