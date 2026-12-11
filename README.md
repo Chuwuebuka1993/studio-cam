@@ -2,6 +2,13 @@
 
 A browser-based creator camera studio. The interface is designed for Android Chrome and desktop browsers, with a lightweight capture path and optional AI effects.
 
+### Two separate live modes
+
+- **Media Control** is a private coverage room for church, event and field media teams. The controller issues one camera link per assigned operator, monitors the connected sources, removes a source when needed, and selects the current programme camera. Six sources are recommended by default; the controller can configure up to twelve, subject to browser and network limits. Camera operators cannot admit other users or switch the programme feed.
+- **Meet** is the invitation-link meeting room for classes, camps, elections and incident coordination. Guests request entry and the host moderates the room. It remains a separate participant meeting, not a private camera-team control room.
+
+Media Control uses direct WebRTC camera-to-controller connections and the existing WHIP programme output. It is a small-team workflow, not a cloud SFU or broadcast CDN. See [SESSION_SERVICE.md](./SESSION_SERVICE.md) for endpoint, privacy and scaling details.
+
 ## Open the app
 
 Serve the repository over HTTPS (for example, GitHub Pages). Camera and microphone access generally require HTTPS or localhost. Open the site and tap **Tap to start camera**.
