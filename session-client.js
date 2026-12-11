@@ -140,7 +140,11 @@ async function createPeer(peerId) {
     send({type:"offer",to:peerId,sdp:pc.localDescription.sdp});
   } catch (e) { $id("scStatus").textContent = "Could not connect a viewer: " + e.message; }
 }
-function waitForIce(pc) {\n  if (pc.iceGatheringState === "complete") return Promise.resolve();\n  return new Promise(resolve => { const done=()=>{ if(pc.iceGatheringState==="complete"){pc.removeEventListener("icegatheringstatechange",done);resolve();} }; pc.addEventListener("icegatheringstatechange",done); setTimeout(resolve,5000); });\n}\nasync function acceptAnswer(message) {
+function waitForIce(pc) {
+  if (pc.iceGatheringState === "complete") return Promise.resolve();
+  return new Promise(resolve => { const done=()=>{ if(pc.iceGatheringState==="complete"){pc.removeEventListener("icegatheringstatechange",done);resolve();} }; pc.addEventListener("icegatheringstatechange",done); setTimeout(resolve,5000); });
+}
+async function acceptAnswer(message) {
   const pc = state.peers.get(message.from);
   if (!pc) return;
   try { await pc.setRemoteDescription({type:"answer",sdp:message.sdp}); } catch {}
