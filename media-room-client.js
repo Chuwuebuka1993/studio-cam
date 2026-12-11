@@ -154,7 +154,7 @@ function renderMediaRoster(){
  if(!media.cameras.size){root.innerHTML='<p class="muted">Waiting for assigned cameras.</p>';return;}
  root.innerHTML="";
  for(const [id,c] of media.cameras){const row=document.createElement("div");row.className="row";
-  const name=document.createElement("span");name.textContent=c.cameraName+" · "+(c.peer?.connectionState||"connecting");
+  const name=document.createElement("span");name.textContent=c.cameraName+" · "+(c.pc?.connectionState||"connecting");
   const remove=document.createElement("button");remove.className="danger";remove.textContent="Remove";remove.onclick=()=>{mediaSend({type:"kick",to:c.peerId});dropMediaCamera(id);renderMediaRoster();};
   row.append(name,remove);root.append(row);
  }
@@ -215,7 +215,7 @@ async function joinMediaCamera(roomId,token,cameraId,server){
 function initMediaRoom(){
  mediaStyles();mediaMount();
  const b=document.createElement("button");b.id="bMediaControl";b.textContent="Media Control";b.title="Create a private controller-managed camera coverage room";b.onclick=()=>mediaUI("afaMedia").style.display="block";document.querySelector(".rail")?.append(b);
- const p=new URLSearchParams(location.search),room=p.get("mediaControl"),control=p.get("controlKey"),camera=p.get("mediaCamera"),key=p.get("cameraKey"),cameraId=p.get("cameraId"),server=p.get("server");
+ const p=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.slice(1)),room=p.get("mediaControl"),control=h.get("controlKey")||p.get("controlKey"),camera=p.get("mediaCamera"),key=h.get("cameraKey")||p.get("cameraKey"),cameraId=p.get("cameraId"),server=h.get("server")||p.get("server");
  if(room||camera){try{const base=mediaBase(server);try{history.replaceState(null,"",location.pathname);}catch{}if(room&&control){Object.assign(media,{role:"controller",roomId:room,token:control,server:base});mediaUI("afaMedia").style.display="block";mediaUI("afaMediaWelcome").classList.add("hidden");mediaUI("afaMediaRoom").classList.remove("hidden");mediaUI("afaMediaFooter").classList.remove("hidden");connectMediaController();}else if(camera&&key&&cameraId){joinMediaCamera(camera,key,cameraId,base);}else throw new Error("Incomplete media camera link.");}catch(e){mediaUI("afaMedia").style.display="block";showMediaStatus(e.message);}}
 }
 async function endMediaRoom(){
