@@ -7,11 +7,11 @@ Capture → Enhance → Produce → Stream → Edit → Publish.
 
 The Android/Chromebook client remains a low-dependency PWA. Heavy transcoding, multi-destination fan-out and optional AI workloads run on an independently deployable server. No paid API, paid hosting, public relay or paid compute is enabled by default.
 
-## Current repository baseline (audited 2026-12-11)
+## Current repository baseline (audited 2026-12-11; implementation updated 2026-12-11)
 
 The main branch contains only `index.html`. It already includes camera capture, device selection, camera capability controls, looks, MediaPipe segmentation and face overlays, recording, a temporary in-memory gallery, photo upscaling, and a WHIP client.
 
-The repository does not contain a Dockerfile, Compose file, relay configuration, backend, README, automated tests, or editor modules. The UI's reference to a `live-relay-kit` is not backed by a checked-in file. The WHIP client therefore depends on an externally supplied compatible endpoint.
+The feature branch now includes a README, a Cloudflare Durable Object session signalling service, session client, export preset helpers, automated tests, CI workflow and a documented MediaMTX/FFmpeg relay kit. The relay kit is still an example and has not been deployed or verified against live platforms. The WHIP client still depends on an independently deployed compatible endpoint.
 
 ## Recommended architecture
 
@@ -46,6 +46,15 @@ WhatsApp is not treated as an RTMP ingest destination. The studio should create 
 - Do not expose an unauthenticated public relay or admin API.
 - Add health checks, stream status, resource limits, retention controls and clear cost estimates before deployment.
 - Keep free/local mode usable without relay credentials.
+
+## Delivery status (2026-12-11)
+
+- **Implemented in feature branch:** camera sharing UI with QR/link, owner-only room revocation, viewer-only mode, isolated room IDs, six-viewer cap, six-hour expiry, token hashing, Durable Object WebSocket signalling, and WhatsApp share link.
+- **Implemented in feature branch:** output aspect-ratio presets, MP4/WebM selection based on browser support, JPEG/PNG photo output, and IndexedDB local media persistence with delete.
+- **Implemented in feature branch:** fixes for canvas frame accumulation, capture FPS selection, camera output cleanup and session lifecycle.
+- **Tested:** Node unit tests for room protocol and export presets; inline browser script syntax; session client and Worker syntax via GitHub Actions. These are code checks, not device or network end-to-end tests.
+- **Not deployed/tested:** Cloudflare session Worker, real QR viewer connection between separate devices, TURN traversal, MediaMTX relay, and platform RTMP fan-out.
+- **Not yet implemented:** full timeline editor, multi-track audio, split/reorder, transitions, captions/subtitles, and cross-device cloud library sync.
 
 ## Delivery sequence
 
