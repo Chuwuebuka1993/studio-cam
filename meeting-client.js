@@ -272,7 +272,7 @@ function sendMuteState(){
   const a=meeting.localStream?.getAudioTracks()[0],v=meeting.localStream?.getVideoTracks()[0];
   for(const peerId of meeting.peers.keys())send({type:"mute-state",to:peerId,audio:!!a?.enabled,video:!!v?.enabled});
 }
-async function toggleScreen(){
+async async function toggleScreen(){
   if(meeting.screenStream){meeting.screenStream.getTracks().forEach(t=>t.stop());return;}
   try{
     const screen=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});meeting.screenStream=screen;
