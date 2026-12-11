@@ -1,7 +1,7 @@
 import { buildProgression, estimateTonalCenter, frequencyToMidi, MUSICAL_KEYS } from "./src/worship-music.js";
 
 const $ = id => document.getElementById(id);
-let audio, inputSource, inputStream, analyser, samples, destination, pianoBus, monitorBus;
+let audio, inputSource, inputStream, analyser, samples, destination, pianoBus, monitorBus, programMixNodes = [];
 let timer = 0, pitchTimer = 0, chordIndex = 0, progression = [], notes = [], lastCandidate = "", candidateCount = 0;
 let active = false, currentStyle = "worship", currentKey = "C", currentMode = "major", bpm = 72;
 const HISTORY_LIMIT = 80;
