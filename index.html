@@ -152,11 +152,59 @@ document.querySelectorAll('.tabs [data-t]').forEach(b=>b.onclick=()=>tab(b.datas
 const sheet=t=>{tab(t);document.body.classList.add('so')};
 $('#x').onclick=()=>document.body.classList.remove('so');$('#bLook').onclick=()=>sheet('look');$('#bAI').onclick=()=>sheet('ai');$('#bSet').onclick=()=>sheet('cam');$('#bLib').onclick=()=>sheet('lib');
 $('#mP').onclick=()=>{mode='photo';$('#mP').classList.add('on');$('#mV').classList.remove('on')};$('#mV').onclick=()=>{mode='video';$('#mV').classList.add('on');$('#mP').classList.remove('on')};
-function add(type,url,ext){lib.unshift({type,url,ext});$('#libn').style.display='none';
-$('#lib').innerHTML=lib.map((x,i)=>`<a href="#" data-i="${i}">${x.type==='photo'?`<img src="${x.url}">`:`<video src="${x.url}#t=0.1" preload="metadata" muted playsinline></video>`}</a>`).join('');
-if(type==='photo')$('#bLib').style.backgroundImage=`url(${url})`}
-$('#lib').onclick=e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();const x=lib[a.dataset.i],w=$('#vw');
-w.innerHTML=(x.type==='photo'?`<img src="${x.url}">`:`<video src="${x.url}" controls autoplay playsinline></video>`)+`<div class="row"><a class="btn" href="${x.url}" download="studio-${Date.now()}.${x.ext}">Save</a><button id="vc">Close</button></div>`;w.style.display='flex';$('#vc').onclick=()=>{w.style.display='none';w.innerHTML=''}};
+let mediaDbPromise;
+function openMediaDb(){
+ if(!("indexedDB" in window))return Promise.reject(new Error("IndexedDB unavailable"));
+ if(mediaDbPromise)return mediaDbPromise;
+ mediaDbPromise=new Promise((resolve,reject)=>{
+  const req=indexedDB.open("studio-cam-library",1);
+  req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("media"))req.result.createObjectStore("media",{keyPath:"id",autoIncrement:true})};
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error("Could not open media library"));
+ });
+ return mediaDbPromise;
+}
+async function persistMedia(item){
+ const db=await openMediaDb(),blob=await fetch(item.url).then(r=>{if(!r.ok)throw new Error("Could not read captured media");return r.blob()});
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction("media","readwrite"),req=tx.objectStore("media").add({type:item.type,ext:item.ext,blob,createdAt:item.createdAt});
+  req.onsuccess=()=>{item.id=req.result;resolve(req.result)};
+  req.onerror=()=>reject(req.error||new Error("Could not save media"));
+  tx.onabort=()=>reject(tx.error||new Error("Media storage quota or transaction error"));
+ });
+}
+async function deleteMedia(id){
+ const db=await openMediaDb();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction("media","readwrite");tx.objectStore("media").delete(id);
+  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+ });
+}
+function renderLibrary(){
+ $('#libn').style.display=lib.length?'none':'block';
+ $('#lib').innerHTML=lib.map((x,i)=>`<a href="#" data-i="${i}">${x.type==='photo'?`<img src="${x.url}" alt="Studio Cam photo">`:`<video src="${x.url}#t=0.1" preload="metadata" muted playsinline></video>`}</a>`).join('');
+ const latest=lib.find(x=>x.type==='photo');$('#bLib').style.backgroundImage=latest?`url(${latest.url})`:'';
+}
+function add(type,url,ext){
+ const item={type,url,ext,createdAt:Date.now()};lib.unshift(item);renderLibrary();
+ persistMedia(item).catch(e=>msg("Saved for this session only. Persistent library storage failed: "+e.message));
+}
+async function loadMedia(){
+ try{
+  const db=await openMediaDb(),rows=await new Promise((resolve,reject)=>{
+   const tx=db.transaction("media","readonly"),req=tx.objectStore("media").getAll();
+   req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);
+  });
+  rows.sort((a,b)=>b.createdAt-a.createdAt).forEach(x=>lib.push({...x,url:URL.createObjectURL(x.blob)}));
+  renderLibrary();
+ }catch(e){$('#libn').textContent="Persistent media storage is unavailable in this browser. New captures remain available until this page closes."}
+}
+$('#lib').onclick=e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();const x=lib[Number(a.dataset.i)],w=$('#vw');
+w.innerHTML=(x.type==='photo'?`<img src="${x.url}" alt="Studio Cam photo">`:`<video src="${x.url}" controls autoplay playsinline></video>`)+`<div class="row"><a class="btn" href="${x.url}" download="studio-${Date.now()}.${x.ext}">Save</a><button id="vd">Delete</button><button id="vc">Close</button></div>`;
+w.style.display='flex';$('#vc').onclick=()=>{w.style.display='none';w.innerHTML=''};
+$('#vd').onclick=async()=>{try{if(x.id!==undefined)await deleteMedia(x.id)}catch(e){msg("Could not delete stored media: "+e.message);return}
+lib=lib.filter(item=>item!==x);URL.revokeObjectURL(x.url);renderLibrary();w.style.display='none';w.innerHTML=''};
+};
+loadMedia();
 async function photo(){try{if(!ai&&S.zoom===1&&$("#ratio").value==="original"&&$("#photoFormat").value==="jpg"&&window.ImageCapture&&s1){const bl=await new ImageCapture(s1.getVideoTracks()[0]).takePhoto(),im=await createImageBitmap(bl),c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d'),nf='filter' in x;if(nf)x.filter=FS();if($('#mi').checked){x.translate(c.width,0);x.scale(-1,1)}x.drawImage(im,0,0);if(!nf){x.setTransform(1,0,0,1,0,0);autoTone(c)}c.toBlob(b=>add('photo',URL.createObjectURL(b),'jpg'),'image/jpeg',.95);return}}catch(e){}
 const type=$('#photoFormat').value==='png'?'image/png':'image/jpeg',ext=type==='image/png'?'png':'jpg';cv.toBlob(b=>add('photo',URL.createObjectURL(b),ext),type,.95)}
 function toggleRec(){if(rec&&rec.state==='recording'){rec.stop();return}
@@ -255,5 +303,5 @@ pc.width=Math.round(im.width*k);pc.height=Math.round(im.height*k);const px=pc.ge
 try{const U=await getUp(),b64=await U.upscale(pc,{patchSize:64,padding:4,progress:p=>msg('AI polishing... '+Math.round(p*100)+'%')});
 const img=new Image();img.src=b64;await img.decode();out=document.createElement('canvas');out.width=img.width;out.height=img.height;out.getContext('2d').drawImage(img,0,0)}catch(err){note='AI model could not load (it needs internet). Basic polish was used instead.'}
 msg('Finishing...');autoTone(out);out.toBlob(b=>{add('photo',URL.createObjectURL(b),'jpg');sheet('lib');msg(note)},'image/jpeg',.95)}catch(err){msg('Could not open that photo.')}};
-window.addEventListener('pagehide',()=>{if(rec&&rec.state==='recording')rec.stop();if(pc)pc.close();liveStream&&liveStream.getTracks().forEach(t=>t.stop());recStream&&recStream.getVideoTracks().forEach(t=>t.stop());[s1,s2,sa].forEach(stop);if(audioCtx)audioCtx.close().catch(()=>{})});
+window.addEventListener('pagehide',()=>{lib.forEach(x=>URL.revokeObjectURL(x.url));if(rec&&rec.state==='recording')rec.stop();if(pc)pc.close();liveStream&&liveStream.getTracks().forEach(t=>t.stop());recStream&&recStream.getVideoTracks().forEach(t=>t.stop());[s1,s2,sa].forEach(stop);if(audioCtx)audioCtx.close().catch(()=>{})});
 </script><script type="module" src="./session-client.js"></script></body></html>
