@@ -2,6 +2,10 @@
 
 A browser-based creator camera studio. The interface is designed for Android Chrome and desktop browsers, with a lightweight capture path and optional AI effects.
 
+### Quality and standards
+
+See [QUALITY_STANDARDS.md](./QUALITY_STANDARDS.md) for the camera-first product hierarchy, ISO/W3C alignment targets, programming-language policy and release verification gates. These are engineering targets, not a claim of certification.
+
 ### Universal Session Studio and separate production modes
 
 - **Session Studio** is the universal meeting experience for meetings, learning and training, live programmes, presentations, elections and assemblies, and incident coordination. It supports people, presentation, screen-share, tools and authorised live-camera stage modes.
