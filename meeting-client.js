@@ -337,9 +337,24 @@ async function setLiveCameraStream(stream){
   if(localVideo)localVideo.srcObject=next?stream:meeting.localStream;
   return {active:!!next,previousTrackId:previous?.id||null};
 }
+async function refreshAudioTrack(){
+  const source=window.getStudioCamAudioOutputStream?.()||window.getStudioCamMicStream?.();
+  const next=source?.getAudioTracks?.().find(t=>t.readyState==="live");
+  if(!next||!meeting.localStream)return false;
+  const old=meeting.localStream.getAudioTracks()[0];
+  if(old?.id===next.id)return true;
+  for(const {pc} of meeting.peers.values()){
+    const sender=pc.getSenders().find(s=>s.track?.kind==="audio");
+    if(sender)await sender.replaceTrack(next);
+  }
+  if(old)meeting.localStream.removeTrack(old);
+  if(!meeting.localStream.getTracks().some(t=>t.id===next.id))meeting.localStream.addTrack(next);
+  return true;
+}
 window.StudioCamMeeting={
   get role(){return meeting.role;},
-  setLiveCameraStream
+  setLiveCameraStream,
+  refreshAudioTrack
 };
 function showButton(){
   const b=document.createElement("button");b.id="bMeet";b.textContent="Meet";b.title="Host or join a Studio Cam meeting";
