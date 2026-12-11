@@ -47,7 +47,7 @@ a.btn{background:var(--a);color:#111;border-radius:24px;padding:12px 20px;font-w
 <div class="sh"><button id="bLib">Library</button><button id="shut"><i></i></button><button id="bImp">AI polish</button></div></div>
 <div id="sheet"><div class="tabs"><button data-t="look" class="on">Look</button><button data-t="ai">AI</button><button data-t="cam">Camera</button><button data-t="aud">Audio</button><button data-t="live">Go Live</button><button data-t="lib">Library</button><button id="x">✕</button></div>
 <div class="body">
-<div id="p-look" class="pane"><div class="row" id="pre"></div><div id="sl"></div>
+<div id="p-look" class="pane"><div class="n">Imaging profile</div><select id="imagingProfile"><option value="Balanced" selected>Balanced · natural detail and colour</option><option value="Faithful">Faithful · minimal processing</option><option value="Clean Pro">Clean Pro</option><option value="Cinematic">Cinematic</option><option value="Drone Vivid">Drone Vivid</option></select><div class="n">Processing priority</div><select id="processingPriority"><option value="adaptive" selected>Adaptive · protect smooth preview</option><option value="performance">Performance · lighter processing</option><option value="quality">Quality · more processing</option></select><div class="row" id="pre"></div><div id="sl"></div>
 <label class="c"><input type="checkbox" id="gr"> Grid</label><label class="c"><input type="checkbox" id="mi"> Mirror</label><div class="n">AI polish: noise cleaning (for dark or grainy photos)</div><select id="aiq"><option value="0.9">Light</option><option value="0.75" selected>Medium</option><option value="0.6">Strong</option></select></div>
 <div id="p-ai" class="pane" hidden>
 <button id="aiOn" class="on" style="width:100%">Turn on live AI</button><p class="n" id="aiN">Works in "Main only" layout. First time downloads about 20 MB, then it is cached.</p>
@@ -81,8 +81,11 @@ const lc=document.createElement('canvas'),lx=lc.getContext('2d'),ac=document.cre
 const v1=document.createElement('video'),v2=document.createElement('video');
 [v1,v2].forEach(v=>{v.muted=true;v.playsInline=true;v.setAttribute('playsinline','')});
 let s1,s2,sa,rec,recStream,liveStream,audioCtx,chunks=[],lib=[],an,anD,mode='video',first=1,t0,tm;
-const S={sharp:.15,bright:1,contrast:1,sat:1,warm:0,vig:0,bars:0,zoom:1,dn:.4};
-const P={Natural:{sharp:.15,bright:1,contrast:1,sat:1,warm:0,vig:0,bars:0,dn:.4},
+const S={sharp:.12,bright:1,contrast:1.02,sat:1.02,warm:0,vig:0,bars:0,zoom:1,dn:.18};
+let processingPriority='adaptive',adaptiveStride=2,adaptiveWindowStart=performance.now(),adaptiveFrames=0;
+const P={Balanced:{sharp:.12,bright:1,contrast:1.02,sat:1.02,warm:0,vig:0,bars:0,dn:.18},
+Faithful:{sharp:0,bright:1,contrast:1,sat:1,warm:0,vig:0,bars:0,dn:0},
+Natural:{sharp:.15,bright:1,contrast:1,sat:1,warm:0,vig:0,bars:0,dn:.4},
 'Clean Pro':{sharp:.3,bright:1.04,contrast:1.06,sat:1.08,warm:.1,vig:.1,bars:0,dn:.45},
 Cinematic:{sharp:.2,bright:.97,contrast:1.15,sat:.92,warm:.25,vig:.4,bars:1,dn:.4},
 'Drone Vivid':{sharp:.4,bright:1.04,contrast:1.12,sat:1.3,warm:-.1,vig:.1,bars:0,dn:.4}};
@@ -94,6 +97,8 @@ SL.forEach(([k,n,a,b,st])=>sliders[k]=slider($('#sl'),n,a,b,st,S[k],v=>{S[k]=v;f
 Object.keys(P).forEach(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{setAuto(0);Object.assign(S,P[n]);for(const k in sliders)sliders[k].value=S[k];fx();document.querySelectorAll('#pre button').forEach(x=>x.classList.toggle('on',x===b))};$('#pre').append(b)});
 let auto=1;const c2=document.createElement('canvas');c2.width=64;c2.height=36;const sx=c2.getContext('2d',{willReadFrequently:true});
 function setAuto(on){auto=on;$('#bAuto').classList.toggle('on',!!on)}
+$('#imagingProfile').onchange=e=>{const profile=P[e.target.value];if(!profile)return;setAuto(0);Object.assign(S,profile);for(const k in sliders)sliders[k].value=S[k];fx()};
+$('#processingPriority').onchange=e=>{processingPriority=e.target.value;adaptiveStride=processingPriority==='performance'?4:processingPriority==='quality'?1:2};
 $('#bAuto').onclick=()=>setAuto(!auto);
 setInterval(()=>{if(!auto||!s1||!v1.videoWidth)return;sx.drawImage(v1,0,0,64,36);const d=sx.getImageData(0,0,64,36).data,n=d.length/4,ys=[];let r=0,b=0;for(let i=0;i<d.length;i+=4){r+=d[i];b+=d[i+2];ys.push((.299*d[i]+.587*d[i+1]+.114*d[i+2])/255)}
 const m=ys.reduce((a,c)=>a+c,0)/n,sd=Math.sqrt(ys.reduce((a,c)=>a+(c-m)**2,0)/n),so=ys.slice().sort((a,c)=>a-c),p95=so[Math.floor(n*.95)];r/=n*255;b/=n*255;
@@ -108,6 +113,7 @@ document.querySelectorAll('.zb button').forEach(b=>b.onclick=()=>{S.zoom=+b.data
 let pd=0;document.addEventListener('touchmove',e=>{if(e.touches.length==2&&!document.body.classList.contains('so')){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(pd){S.zoom=Math.min(4,Math.max(1,S.zoom*d/pd));sliders.zoom.value=S.zoom}pd=d}},{passive:true});document.addEventListener('touchend',()=>pd=0);
 function put(c,v,x,y,w,h,z){const vw=v.videoWidth,vh=v.videoHeight,r=w/h;let sw=vw,sh=vw/r;if(sh>vh){sh=vh;sw=vh*r}sw/=z;sh/=z;c.drawImage(v,(vw-sw)/2,(vh-sh)/2,sw,sh,x,y,w,h)}
 function draw(){requestAnimationFrame(draw);
+adaptiveFrames++;if(performance.now()-adaptiveWindowStart>=1000){const fpsNow=adaptiveFrames*1000/(performance.now()-adaptiveWindowStart);if(processingPriority==='adaptive')adaptiveStride=fpsNow<20?5:fpsNow<25?4:fpsNow<29?3:2;else if(processingPriority==='performance')adaptiveStride=4;else adaptiveStride=1;adaptiveFrames=0;adaptiveWindowStart=performance.now();}
 if(an){an.getByteTimeDomainData(anD);let m=0;for(const x of anD)m=Math.max(m,Math.abs(x-128));$('#lvl').style.width=Math.min(100,m/90*100)+'%'}
 if(!s1||!v1.videoWidth)return;
 const dims=window.StudioExportPresets.outputSize($("#ratio").value,+$("#q").value||1080,v1.videoWidth,v1.videoHeight),W=dims.width,H=dims.height;
@@ -234,9 +240,9 @@ fl=await mkT(V.FaceLandmarker,{baseOptions:{modelAssetPath:'https://storage.goog
 $('#aiOn').onclick=async()=>{if(ai){ai=0;$('#aiOn').textContent='Turn on live AI';$('#aiOn').classList.add('on');$('#aiN').textContent='AI is off.';return}
 try{if(!seg)await loadAI();ai=1;$('#aiOn').textContent='AI is on (tap to turn off)';$('#aiOn').classList.remove('on');$('#aiN').textContent='Pick a background, skin smoothing or a face effect. Use the "Main only" layout.'}catch(e){$('#aiN').textContent='AI could not load. It needs internet and a recent browser (Chrome or Safari 16+). '+(e.message||'')}};
 function detect(){fr++;const ts=performance.now();
-if(fr%2===0&&$('#bg').value!=='off')seg.segmentForVideo(v1,ts,r=>{const m=r.confidenceMasks&&r.confidenceMasks[0];if(!m)return;const w=m.width,h=m.height,a=m.getAsFloat32Array(),k=Math.max(1,Math.floor(Math.sqrt(w*h/65536))),cw=Math.floor(w/k),ch=Math.floor(h/k);
+if(fr%adaptiveStride===0&&$('#bg').value!=='off')seg.segmentForVideo(v1,ts,r=>{const m=r.confidenceMasks&&r.confidenceMasks[0];if(!m)return;const w=m.width,h=m.height,a=m.getAsFloat32Array(),k=Math.max(1,Math.floor(Math.sqrt(w*h/65536))),cw=Math.floor(w/k),ch=Math.floor(h/k);
 if(mk.width!==cw||mk.height!==ch){mk.width=cw;mk.height=ch}const id=mkx.createImageData(cw,ch),d=id.data;for(let y=0;y<ch;y++)for(let x=0;x<cw;x++)d[(y*cw+x)*4+3]=255*(1-a[y*k*w+x*k]);mkx.putImageData(id,0,0);hasMask=1;if(m.close)m.close()});
-if(fr%2===1&&(fxn!=='None'||+$('#sk').value>0)){const r=fl.detectForVideo(v1,ts);lms=r.faceLandmarks&&r.faceLandmarks[0]||null}else if(fxn==='None'&&!+$('#sk').value)lms=null}
+if(fr%adaptiveStride===1&&(fxn!=='None'||+$('#sk').value>0)){const r=fl.detectForVideo(v1,ts);lms=r.faceLandmarks&&r.faceLandmarks[0]||null}else if(fxn==='None'&&!+$('#sk').value)lms=null}
 const FP=(l,W,H)=>{let x=(l.x-.5)*S.zoom+.5,y=(l.y-.5)*S.zoom+.5;if($('#mi').checked)x=1-x;return[x*W,y*H]};
 function blurTo(x,src,W,H,f){sm.width=Math.max(8,Math.round(W/f));sm.height=Math.max(8,Math.round(H/f));smx.imageSmoothingQuality='high';smx.drawImage(src,0,0,sm.width,sm.height);x.imageSmoothingQuality='high';x.drawImage(sm,0,0,W,H)}
 function poly(x,idx,W,H){x.beginPath();idx.forEach((i,n)=>{const p=FP(lms[i],W,H);n?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1])});x.closePath()}
@@ -274,7 +280,7 @@ let pc;const WK='studiocam.whip';try{$('#whip').value=localStorage.getItem(WK)||
 $('#bLive').onclick=async()=>{const b=$('#bLive'),n=$('#liveN');if(pc){pc.close();pc=null;liveStream&&liveStream.getVideoTracks().forEach(t=>t.stop());liveStream=null;b.textContent='Go live';b.classList.add('on');n.textContent='Stream stopped.';return}
 if(!s1){n.textContent='Start the camera first.';return}const u=$('#whip').value.trim();if(!/^https:\/\//.test(u)){n.textContent='Enter your relay server link. It must start with https://';return}
 try{localStorage.setItem(WK,u)}catch(e){}
-try{n.textContent='Connecting...';liveStream=cv.captureStream(Math.min(60,Math.max(1,+$("#fps").value||30)));const st=liveStream;sa&&sa.getAudioTracks().forEach(t=>st.addTrack(t));
+try{n.textContent='Connecting...';liveStream=window.getStudioCamProgramStream?.() || cv.captureStream(Math.min(60,Math.max(1,+$("#fps").value||30)));const st=liveStream;sa&&sa.getAudioTracks().forEach(t=>st.addTrack(t));
 pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});st.getTracks().forEach(t=>pc.addTrack(t,st));
 await pc.setLocalDescription(await pc.createOffer());
 await new Promise(r=>{if(pc.iceGatheringState==='complete')return r();pc.onicegatheringstatechange=()=>pc.iceGatheringState==='complete'&&r();setTimeout(r,3000)});
@@ -304,4 +310,4 @@ try{const U=await getUp(),b64=await U.upscale(pc,{patchSize:64,padding:4,progres
 const img=new Image();img.src=b64;await img.decode();out=document.createElement('canvas');out.width=img.width;out.height=img.height;out.getContext('2d').drawImage(img,0,0)}catch(err){note='AI model could not load (it needs internet). Basic polish was used instead.'}
 msg('Finishing...');autoTone(out);out.toBlob(b=>{add('photo',URL.createObjectURL(b),'jpg');sheet('lib');msg(note)},'image/jpeg',.95)}catch(err){msg('Could not open that photo.')}};
 window.addEventListener('pagehide',()=>{lib.forEach(x=>URL.revokeObjectURL(x.url));if(rec&&rec.state==='recording')rec.stop();if(pc)pc.close();liveStream&&liveStream.getTracks().forEach(t=>t.stop());recStream&&recStream.getVideoTracks().forEach(t=>t.stop());[s1,s2,sa].forEach(stop);if(audioCtx)audioCtx.close().catch(()=>{})});
-</script><script type="module" src="./session-client.js"></script></body></html>
+</script><script type="module" src="./session-client.js"></script><script type="module" src="./meeting-client.js"></script></body></html>
