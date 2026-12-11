@@ -40,8 +40,8 @@ function createPanel() {
   const panel = document.createElement("div");
   panel.id = "scShare";
   panel.innerHTML = `<section class="panel" role="dialog" aria-modal="true" aria-labelledby="scTitle">
-    <h2 id="scTitle">Share Camera</h2>
-    <p id="scStatus">Create a private viewer link. Anyone with the link or QR code can watch while the session is active. They cannot control your camera.</p>
+    <h2 id="scTitle">Single Camera Viewer</h2>
+    <p id="scStatus">Create a single-camera viewer link. Anyone with this bearer link can watch while the session is active. This is not the private multi-camera Media Control room.</p>
     <label class="n" for="scService">Session service URL</label>
     <input id="scService" type="url" placeholder="https://your-session-service.workers.dev" autocomplete="url">
     <label class="c"><input id="scConsent" type="checkbox"> I understand that anyone with this private link can watch my live camera.</label>
