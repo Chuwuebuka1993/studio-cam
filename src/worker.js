@@ -403,8 +403,6 @@ export class StudioMediaRoom {
       attachment = { role: "controller", peerId: bytesToHex(crypto.getRandomValues(new Uint8Array(8))) };
     } else if (role === "camera") {
       const cameraId = url.searchParams.get("cameraId") || "";
-      const camera = room.cameras.find(item => item.cameraId === cameraId && item.tokenHash === "");
-      const index = room.cameras.findIndex(item => item.cameraId === cameraId && item.tokenHash === "");
       const found = room.cameras.find(item => item.cameraId === cameraId);
       if (!found || await hash(token) !== found.tokenHash) return json({ error: "unauthorized_camera" }, 401);
       if ([...this.state.getWebSockets()].some(s => s.deserializeAttachment()?.cameraId === cameraId)) return json({ error: "camera_already_connected" }, 409);
