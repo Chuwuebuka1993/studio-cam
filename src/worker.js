@@ -110,13 +110,9 @@ export class StudioRoom {
     if (role === "viewer" && viewers.length >= MAX_VIEWERS) return json({ error: "room_full" }, 429);
     const pair = new WebSocketPair();
     const client = pair[0], server = pair[1];
-    server.accept();
+    this.state.acceptWebSocket(server);
     const peerId = bytesToHex(crypto.getRandomValues(new Uint8Array(8)));
     server.serializeAttachment({ role, peerId });
-    this.sockets.set(peerId, server);
-    server.addEventListener("message", event => this.onMessage(server, event.data));
-    server.addEventListener("close", () => this.onClose(server));
-    server.addEventListener("error", () => this.onClose(server));
     if (role === "viewer") this.sendToRole("owner", { type: "viewer-joined", peerId });
     else {
       this.sendToRole("viewer", { type: "owner-connected", peerId });
@@ -132,6 +128,9 @@ export class StudioRoom {
       if (socket.deserializeAttachment()?.role === role) this.send(socket, payload);
     }
   }
+  webSocketMessage(socket, raw) { this.onMessage(socket, raw); }
+  webSocketClose(socket, code, reason) { this.onClose(socket); try { if (code >= 1000 && code < 5000 && ![1004,1005,1006,1015].includes(code)) socket.close(code, reason); else socket.close(); } catch {} }
+  webSocketError(socket) { this.onClose(socket); }
   onMessage(socket, raw) {
     const sender = socket.deserializeAttachment();
     const message = parseSignalMessage(raw);
@@ -144,7 +143,7 @@ export class StudioRoom {
       if (sender.role === "viewer") this.sendToRole("owner", { type: "viewer-ready", peerId: sender.peerId });
       return;
     }
-    const target = this.sockets.get(message.to);
+    const target = this.state.getWebSockets().find(s => s.deserializeAttachment()?.peerId === message.to);
     if (!target) return;
     const targetInfo = target.deserializeAttachment();
     if (sender.role === "owner" && targetInfo?.role !== "viewer") return;
@@ -154,16 +153,17 @@ export class StudioRoom {
   onClose(socket) {
     const info = socket.deserializeAttachment();
     if (!info) return;
-    this.sockets.delete(info.peerId);
     if (info.role === "owner") this.endRoom("owner-disconnected");
     else this.sendToRole("owner", { type: "viewer-left", peerId: info.peerId });
   }
   async endRoom(reason) {
+    const existing = await this.state.storage.get("room");
+    if (!existing) return;
+    await this.state.storage.delete("room");
     for (const socket of this.state.getWebSockets()) {
       this.send(socket, { type: "session-ended", reason });
       try { socket.close(1000, reason); } catch {}
     }
-    this.sockets.clear();
-    await this.state.storage.delete("room");
+
   }
 }
