@@ -27,7 +27,7 @@ Serve the repository over HTTPS (for example, GitHub Pages). Camera and micropho
 - MP4/WebM video container selection based on browser support; JPEG/PNG photo output.
 - Balanced imaging profile by default, Faithful profile for minimal pixel changes, optional creative looks, and Adaptive processing priority by default. Adaptive processing reduces optional AI inference frequency when rendering cadence falls.
 - Looks, digital zoom, grid, mirror, exposure adaptation, audio processing controls and level meter.
-- Optional MediaPipe background and face effects, plus optional photo polish/upscaling.
+- Optional MediaPipe background and face effects, plus optional photo polish/upscaling.\n- Live monitoring overlays: luminance histogram, overexposure zebra warnings and focus peaking. These are monitor-only overlays and are not burned into captured or recorded media.
 - Video/photo capture and an IndexedDB-backed local media library with delete and save.
 - WHIP contribution publishing to a separately deployed MediaMTX relay.
 
