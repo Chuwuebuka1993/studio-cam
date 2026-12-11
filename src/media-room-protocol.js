@@ -38,3 +38,23 @@ export function parseMediaSignal(raw) {
     return null;
   }
 }
+
+
+export function buildMediaInviteUrl(appOrigin, { roomId, role, token, cameraId, serverOrigin }) {
+  if (!isMediaRoomId(roomId)) throw new TypeError("Invalid media room ID");
+  if (!["controller", "camera"].includes(role)) throw new TypeError("Invalid media invite role");
+  if (typeof token !== "string" || token.length < 20) throw new TypeError("Invalid media invite token");
+  const url = new URL(appOrigin);
+  if (url.protocol !== "https:") throw new TypeError("Media app URL must use HTTPS");
+  url.pathname = url.pathname.replace(/\\/?$/, "/");
+  url.searchParams.set(role === "controller" ? "mediaControl" : "mediaCamera", roomId);
+  if (role === "camera") {
+    if (typeof cameraId !== "string" || !/^[a-f0-9]{16}$/.test(cameraId)) throw new TypeError("Invalid camera ID");
+    url.searchParams.set("cameraId", cameraId);
+  }
+  const fragment = new URLSearchParams();
+  fragment.set(role === "controller" ? "controlKey" : "cameraKey", token);
+  fragment.set("server", new URL(serverOrigin).origin);
+  url.hash = fragment.toString();
+  return url.toString();
+}
