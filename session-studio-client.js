@@ -12,7 +12,7 @@ function mountSessionStudio() {
   #afaSessionStudio .ss-tools{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}
   #afaSessionStudio button,#afaSessionStudio select{background:#243246;color:#eef3f9;border:1px solid #40516a;border-radius:9px;padding:9px;min-height:38px}
   #afaSessionStudio button[aria-pressed=true]{background:#d8e6df;color:#14221f}
-  #afaSessionStage{min-height:240px;max-height:60vh;overflow:auto;border-radius:10px;background:#080d15;display:grid;place-items:center;padding:8px}#afaMeet .tiles.ss-filmstrip{display:flex;overflow-x:auto;gap:8px;padding:6px 0}#afaMeet .tiles.ss-filmstrip .tile{flex:0 0 min(34vw,190px);aspect-ratio:16/9}#afaSessionStudio.ss-presentation #afaSessionStage{min-height:42vh}#afaSessionStudio.ss-presentation{order:0}
+  #afaSessionStage{min-height:240px;max-height:60vh;overflow:auto;border-radius:10px;background:#080d15;display:grid;place-items:center;padding:8px}#afaMeet .tiles:not(.ss-filmstrip) .tile.local{grid-column:1/-1;aspect-ratio:16/9}#afaMeet .tiles.ss-filmstrip{display:flex;overflow-x:auto;gap:8px;padding:6px 0}#afaMeet .tiles.ss-filmstrip .tile{flex:0 0 min(34vw,190px);aspect-ratio:16/9}#afaSessionStudio.ss-presentation #afaSessionStage{min-height:42vh}#afaSessionStudio.ss-presentation{order:0}
   #afaSessionStage iframe,#afaSessionStage img{width:100%;height:48vh;max-height:520px;object-fit:contain;border:0;background:#fff}
   #afaSessionStage .ss-empty{color:#aab7c9;text-align:center;padding:24px}
   #afaSessionStudio .ss-note{font-size:11px;color:#aab7c9;line-height:1.5}
