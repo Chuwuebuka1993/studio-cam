@@ -127,15 +127,15 @@ export class StudioRoom {
       if (socket.deserializeAttachment()?.role === role) this.send(socket, payload);
     }
   }
-  webSocketMessage(socket, raw) { this.onMessage(socket, raw); }
-  webSocketClose(socket, code, reason) { this.onClose(socket); try { if (code >= 1000 && code < 5000 && ![1004,1005,1006,1015].includes(code)) socket.close(code, reason); else socket.close(); } catch {} }
-  webSocketError(socket) { this.onClose(socket); }
-  onMessage(socket, raw) {
+  async webSocketMessage(socket, raw) { await this.onMessage(socket, raw); }
+  async webSocketClose(socket, code, reason) { await this.onClose(socket); try { if (code >= 1000 && code < 5000 && ![1004,1005,1006,1015].includes(code)) socket.close(code, reason); else socket.close(); } catch {} }
+  async webSocketError(socket) { await this.onClose(socket); }
+  async onMessage(socket, raw) {
     const sender = socket.deserializeAttachment();
     const message = parseSignalMessage(raw);
     if (!sender || !message) return;
     if (message.type === "session-ended") {
-      if (sender.role === "owner") this.endRoom("owner-ended");
+      if (sender.role === "owner") await this.endRoom("owner-ended");
       return;
     }
     if (message.type === "viewer-ready") {
@@ -149,10 +149,10 @@ export class StudioRoom {
     if (sender.role === "viewer" && targetInfo?.role !== "owner") return;
     this.send(target, { ...message, from: sender.peerId });
   }
-  onClose(socket) {
+  async onClose(socket) {
     const info = socket.deserializeAttachment();
     if (!info) return;
-    if (info.role === "owner") this.endRoom("owner-disconnected");
+    if (info.role === "owner") await this.endRoom("owner-disconnected");
     else this.sendToRole("owner", { type: "viewer-left", peerId: info.peerId });
   }
   async endRoom(reason) {
