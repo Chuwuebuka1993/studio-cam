@@ -69,6 +69,7 @@ function createPanel() {
   return panel;
 }
 async function createSession() {
+  if (state.roomId) { $id("scStatus").textContent = "A session is already active. End it before creating another."; return; }
   const button = $id("scCreate"), status = $id("scStatus");
   if (!window.getStudioCamStream) {
     status.textContent = "Start the camera first. The viewer session shares the processed Studio Cam output.";
@@ -184,6 +185,7 @@ function showOwnerEnded(reason) {
 }
 function openViewer(roomId, token, service) {
   state.viewer = true;
+  try { history.replaceState(null, "", location.pathname); } catch {}
   document.body.classList.add("sc-viewer");
   const root = document.createElement("main");
   root.id = "scViewer";
