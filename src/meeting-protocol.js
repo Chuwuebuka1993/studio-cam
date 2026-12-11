@@ -38,3 +38,16 @@ export function parseMeetingMessage(raw) {
     return null;
   }
 }
+
+
+export function buildMeetingInviteUrl(appOrigin, { meetingId, inviteToken, serverOrigin }) {
+  if (!isMeetingId(meetingId)) throw new TypeError("Invalid meeting ID");
+  if (typeof inviteToken !== "string" || inviteToken.length < 20) throw new TypeError("Invalid meeting invite token");
+  const app = new URL(appOrigin);
+  const server = new URL(serverOrigin);
+  if (app.protocol !== "https:" || server.protocol !== "https:") throw new TypeError("Meeting URLs must use HTTPS");
+  app.searchParams.set("meeting", meetingId);
+  app.searchParams.set("server", server.origin);
+  app.hash = new URLSearchParams({ invite: inviteToken }).toString();
+  return app.toString();
+}
