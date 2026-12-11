@@ -200,9 +200,21 @@ window.StudioCamWorship = {
     ensureAudio();
     const mix = audio.createMediaStreamDestination();
     const baseAudio = base.getAudioTracks();
-    if (baseAudio.length) audio.createMediaStreamSource(new MediaStream(baseAudio)).connect(mix);
+    if (baseAudio.length) {
+      const source = audio.createMediaStreamSource(new MediaStream(baseAudio));
+      source.connect(mix);
+      programMixNodes.push(source);
+    }
     pianoBus.connect(mix);
+    programMixNodes.push(mix);
     return new MediaStream([...base.getVideoTracks(), ...mix.stream.getAudioTracks()]);
+  },
+  stopProgramMix() {
+    for (const node of programMixNodes) {
+      try { node.disconnect(); } catch {}
+      try { node.stream?.getTracks().forEach(track => track.stop()); } catch {}
+    }
+    programMixNodes = [];
   }
 };
 mount();
