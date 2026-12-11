@@ -75,7 +75,6 @@ export class StudioRoom {
   constructor(state, env) {
     this.state = state;
     this.env = env;
-    this.sockets = new Map();
   }
   async fetch(request) {
     const url = new URL(request.url);
@@ -128,6 +127,9 @@ export class StudioRoom {
       if (socket.deserializeAttachment()?.role === role) this.send(socket, payload);
     }
   }
+  webSocketMessage(socket, raw) { this.onMessage(socket, raw); }
+  webSocketClose(socket, code, reason) { this.onClose(socket); try { if (code >= 1000 && code < 5000 && ![1004,1005,1006,1015].includes(code)) socket.close(code, reason); else socket.close(); } catch {} }
+  webSocketError(socket) { this.onClose(socket); }
   webSocketMessage(socket, raw) { this.onMessage(socket, raw); }
   webSocketClose(socket, code, reason) { this.onClose(socket); try { if (code >= 1000 && code < 5000 && ![1004,1005,1006,1015].includes(code)) socket.close(code, reason); else socket.close(); } catch {} }
   webSocketError(socket) { this.onClose(socket); }
