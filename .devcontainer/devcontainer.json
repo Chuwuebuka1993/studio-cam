@@ -1,0 +1,24 @@
+{
+  "name": "Studio Cam Development",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "forwardPorts": [4173, 8787],
+  "portsAttributes": {
+    "4173": {
+      "label": "Studio Cam preview",
+      "onAutoForward": "openPreview"
+    },
+    "8787": {
+      "label": "Studio Cam session worker",
+      "onAutoForward": "notify"
+    }
+  },
+  "postCreateCommand": "npm test",
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "files.eol": "\n",
+        "editor.formatOnSave": true
+      }
+    }
+  }
+}
