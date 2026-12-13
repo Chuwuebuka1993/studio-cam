@@ -1,7 +1,7 @@
 name: Studio Cam checks
 on:
   push:
-    branches: [feature/studio-cam-creator-suite, feature/studio-cam-meetings-v1]
+    branches: [feature/studio-cam-creator-suite, feature/studio-cam-meetings-v1, feature/studio-cam-codespaces-ready]
   pull_request:
     branches: [main]
 jobs:
